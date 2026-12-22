@@ -1,0 +1,36 @@
+# --- Java / Gradle -----------------------------------------------------------
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+*.class
+*.log
+hs_err_pid*
+
+# --- Node / web apps (arrive in Phase 2) ------------------------------------
+node_modules/
+.next/
+out/
+coverage/
+dist/
+
+# --- IDE ---------------------------------------------------------------------
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# --- OS ----------------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Secrets & local environment ---------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Local runtime data ------------------------------------------------------
+/data/
+/tmp/
