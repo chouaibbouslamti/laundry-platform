@@ -2,4 +2,4 @@
 *.bat text eol=crlf
 *.cmd text eol=crlf
 *.jar binary
-gradlew text eol=lf
+mvnw text eol=lf

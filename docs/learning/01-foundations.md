@@ -7,6 +7,9 @@
 > enforced by a test, an Actuator health endpoint, and four green tests.
 > **What does not exist yet (on purpose):** database, business logic, REST endpoints, web
 > apps. They arrive in later steps.
+> **Build tool note:** the plan chose Gradle; after Step 1 the project owner asked for
+> **Maven instead**. This guide documents the Maven build now in the repository (see
+> [ADR 012](../adr/012-maven-build-tool.md)). Java 25 and Spring Boot 4.2.1 are unchanged.
 
 ---
 
@@ -88,13 +91,17 @@ laundry-platform/
 ├── README.md              short entry point, links here
 ├── .gitignore .editorconfig .gitattributes .env.example
 ├── backend/               ← the only code that exists after Step 1
+│   ├── pom.xml            Maven project model
+│   ├── mvnw mvnw.cmd      Maven Wrapper scripts (POSIX / Windows)
+│   ├── .mvn/wrapper/      wrapper properties: which Maven version to download
+│   └── src/               main code, application.yml, tests
 ├── apps/                  README only: Next.js apps arrive in Phase 2
 ├── packages/              README only: generated API client, shared UI, i18n
 ├── contracts/             README only: openapi.yaml, event schemas
 ├── infra/                 README only: Compose, Caddy, OpenTofu, dashboards
 ├── scripts/               README only: bootstrap, seed, backup, restore
 └── docs/
-    ├── adr/               Architecture Decision Records (001, 002 written)
+    ├── adr/               Architecture Decision Records (001, 002, 012 written)
     └── learning/          this guide series
 ```
 
@@ -105,27 +112,39 @@ the same pull request, so they can never drift apart.
 Why do `apps/`, `packages/`, ... contain only a README now? To make the destination visible
 without building ahead of the plan. Each README says what will live there and when.
 
-> **Side note:** the sibling folder `laundry-marketplace/` (Maven, Thymeleaf, MongoDB) is
-> the earlier scaffold built from a different specification. It was left untouched. This
-> repository is the clean implementation of the audited plan.
+> **Side note:** the earlier `laundry-marketplace/` scaffold (Maven, Thymeleaf, MongoDB) is
+> a separate, unrelated project. This repository is the clean implementation of the
+> audited plan.
 
 ---
 
-## 4. The tools: JDK, Java 25 level, Gradle
+## 4. The tools: JDK, Java 25 level, Maven
 
 ### 4.1 JDK 27 runs the build, Java 25 is the language level
 
 `java -version` on this machine reports **JDK 27.0.1.1**. The plan (ADR 002) fixes the
-source level at **Java 25 LTS**. In `backend/build.gradle.kts`:
+source level at **Java 25 LTS**. In `backend/pom.xml`:
 
-```kotlin
-tasks.withType<JavaCompile>().configureEach {
-    options.release.set(25)
-    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all"))
-}
+```xml
+<properties>
+    <java.version>25</java.version>
+</properties>
+
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-compiler-plugin</artifactId>
+    <configuration>
+        <release>25</release>
+        <parameters>true</parameters>
+        <compilerArgs>
+            <arg>-Xlint:all</arg>
+        </compilerArgs>
+    </configuration>
+</plugin>
 ```
 
-`options.release = 25` passes `--release 25` to `javac`. It does three things at once:
+`<release>25</release>` makes the compiler plugin pass `--release 25` to `javac`. It does
+three things at once:
 
 1. accepts only Java 25 **language syntax** (no Java 26/27-only syntax);
 2. compiles against the **JDK 25 API signatures**, so calling a method that was added in
@@ -133,137 +152,261 @@ tasks.withType<JavaCompile>().configureEach {
 3. emits Java 25 **bytecode** (class file major version 69 — you can verify it by reading
    bytes 6–7 of any compiled `.class` file).
 
-So the JVM that runs Gradle and the app is 27, but the code is guaranteed to stay
-compatible with a JDK 25 toolchain (CI, production). `-parameters` keeps method parameter
-names in the bytecode (Spring uses them for binding); `-Xlint:all` turns on all compiler
-warnings so we see them early.
+So the JVM that runs Maven and the app is 27, but the code is guaranteed to stay compatible
+with a JDK 25 toolchain (CI, production). `<parameters>true</parameters>` passes
+`-parameters` and keeps method parameter names in the bytecode (Spring uses them for
+binding); `-Xlint:all` turns on all compiler warnings so we see them early. Maven prints
+what it used on the compile line:
 
-### 4.2 Gradle and the wrapper
+```
+[INFO] Compiling 21 source files with javac [debug parameters release 25] to ...
+```
 
-Gradle is our **build tool**. It resolves dependencies, compiles, runs tests, packages the
-jar and starts the app. Gradle is *not* installed on this machine — and it does not need to
-be, because the repository ships the **Gradle wrapper**:
+### 4.2 Maven and the wrapper
+
+Maven is our **build tool**. It resolves dependencies, compiles, runs tests, packages the
+jar and starts the app. Maven is *not* on this machine's PATH — and does not need to be,
+because the repository ships the **Maven Wrapper**:
 
 | File | Role |
 |---|---|
-| `backend/gradlew` | shell script for macOS/Linux |
-| `backend/gradlew.bat` | script for Windows |
-| `backend/gradle/wrapper/gradle-wrapper.properties` | says **which Gradle version** to download (`distributionUrl`) |
-| `backend/gradle/wrapper/gradle-wrapper.jar` | tiny bootstrap program that downloads and runs that Gradle |
+| `backend/pom.xml` | the project: coordinates, parent, dependencies, plugins |
+| `backend/mvnw` | wrapper script for macOS/Linux |
+| `backend/mvnw.cmd` | wrapper script for Windows |
+| `backend/.mvn/wrapper/maven-wrapper.properties` | says **which Maven version** to use and where to download it |
 
-Running `.\gradlew.bat test` does: start `gradle-wrapper.jar` → download Gradle 9.9.4 into
-`C:\Users\choua\.gradle\wrapper\dists` if missing → run the `test` task with it. Everyone
-on the project therefore uses the exact same Gradle version.
+Current wrapper properties:
 
-> **On this machine:** the download from `services.gradle.org` was extremely slow, so the
-> official zip was fetched from a mirror, checked against Gradle's published SHA-256
-> checksum (`b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b`), and
-> pre-seeded into the wrapper cache. The wrapper still does its normal job from then on.
+```properties
+wrapperVersion=3.3.4
+distributionType=only-script
+distributionUrl=https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/apache-maven-3.9.16-bin.zip
+```
 
-### 4.3 What is a Gradle task?
+Running `.\mvnw.cmd test` does:
 
-A build is a set of **tasks** with dependencies between them. The most useful ones here:
+1. the wrapper script checks `C:\Users\choua\.m2\wrapper\dists\apache-maven-3.9.16`;
+2. if missing, it downloads the Maven 3.9.16 zip from Maven Central and unpacks it there;
+3. it runs `...\apache-maven-3.9.16\bin\mvn` with your arguments.
 
-| Task | Depends on | Result |
+Everyone on the project therefore uses **Maven 3.9.16** without installing anything.
+`only-script` means no `maven-wrapper.jar` is committed: the wrapper scripts (Maven Wrapper
+3.3.4) handle the download themselves. The wrapper was generated once with
+`mvn wrapper:wrapper -Dmaven=3.9.16`.
+
+Downloaded **libraries** (Spring, Tomcat, JUnit, ...) go to a separate cache:
+`C:\Users\choua\.m2\repository`. The first run downloads them; later runs are offline-fast.
+Unlike Gradle, Maven has **no daemon**: each command starts a JVM, does the work and exits.
+Dependencies are cached, so repeated test runs here take roughly 15–30 seconds.
+
+### 4.3 Maven lifecycle, phases and direct goals
+
+Maven organises work into **lifecycles** made of **phases**. The important one is the
+default build lifecycle:
+
+```
+validate → compile → test → package → verify → install → deploy
+```
+
+Running a phase runs **every earlier phase too**; plugins attach **goals** to phases. A
+goal can also be called directly (`plugin:goal` or its short prefix).
+
+| Command | What Maven actually runs | Result |
 |---|---|---|
-| `compileJava` | — | `.class` files in `classes/java/main` |
-| `test` | `compileTestJava` | runs JUnit tests, reports in `reports/tests/test` |
-| `bootRun` | `classes` | starts the app with embedded Tomcat on port 8080 |
-| `bootJar` | `classes` | executable jar `laundry-backend-0.0.1-SNAPSHOT.jar` |
-| `build` | `test` + `bootJar` + ... | full build |
+| `.\mvnw.cmd compile` | `compiler:compile` | `.class` files in `<build dir>/classes` |
+| `.\mvnw.cmd test` | compile, `compiler:testCompile`, `surefire:test` | tests run; reports in `<build dir>/surefire-reports` |
+| `.\mvnw.cmd package` | everything up to `test`, then `jar:jar`, `spring-boot:repackage` | executable fat jar + original plain jar |
+| `.\mvnw.cmd verify` | `package` + integration checks (none yet) | currently the same as `package` |
+| `.\mvnw.cmd clean` | `clean:clean` (separate clean lifecycle) | build output directory is deleted |
+| `.\mvnw.cmd spring-boot:run` | direct goal of the Spring Boot plugin (runs `test-compile` first) | app starts with embedded Tomcat on port 8080 |
 
-Gradle keeps a **daemon** (a background JVM) alive between commands so repeated builds
-are fast; `.\gradlew.bat --stop` stops it.
+Other useful switches:
 
-### 4.4 `settings.gradle.kts` and `build.gradle.kts`
+- `-Dtest=ModularityTest` — Surefire runs only that test class. In PowerShell quote it:
+  `.\mvnw.cmd test "-Dtest=ModularityTest"`.
+- `-Dname=value` — sets a **user property** (overrides a POM property or configures a plugin).
+- `-Pprofile` — activates a build profile.
+- `-B` — batch mode: plain log lines, no progress-bar noise.
+- `--version` — prints the Maven and Java versions in use.
 
-Gradle build scripts are written in **Kotlin DSL** (`.gradle.kts`), which gives IDE
-completion and real compilation errors — unlike Maven's XML. Two files:
+Two diagnostic goals:
 
-**`backend/settings.gradle.kts`** — settings for the whole build:
-
-```kotlin
-pluginManagement {
-    repositories {
-        gradlePluginPortal()
-        mavenCentral()
-    }
-}
-
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { mavenCentral() }
-}
-
-rootProject.name = "laundry-backend"
+```powershell
+.\mvnw.cmd dependency:tree      # every dependency actually resolved, with its version
+.\mvnw.cmd help:effective-pom   # the merged POM: what Maven really sees after inheritance
 ```
 
-- `pluginManagement` says where **plugins** are downloaded from.
-- `dependencyResolutionManagement` says where **libraries** come from (Maven Central) and
-  `FAIL_ON_PROJECT_REPOS` forbids individual build scripts from adding other repositories —
-  one place to configure, one place to audit.
-- `rootProject.name` names the project.
+### 4.4 `pom.xml`: the Project Object Model
 
-**`backend/build.gradle.kts`** — what the project is and needs:
+`backend/pom.xml` is the whole build definition. The essential parts:
 
-```kotlin
-plugins {
-    java                                   // Java compilation, tests, jar
-    alias(libs.plugins.spring.boot)        // the Spring Boot Gradle plugin 4.2.1
-}
+```xml
+<parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+</parent>
 
-group = "com.laundry"
-version = "0.0.1-SNAPSHOT"
+<groupId>com.laundry</groupId>
+<artifactId>laundry-backend</artifactId>
+<version>0.0.1-SNAPSHOT</version>
+<name>laundry-backend</name>
 ```
 
-The Spring Boot plugin adds the `bootRun` and `bootJar` tasks and makes an executable,
-self-contained "fat jar" (jar + all dependencies + embedded Tomcat).
+- **Coordinates** — `groupId` + `artifactId` + `version` identify the project; the jar is
+  named `laundry-backend-0.0.1-SNAPSHOT.jar`.
+- **`<parent>`** — instead of writing everything ourselves, we inherit from Spring Boot's
+  **`spring-boot-starter-parent` 4.2.1**. The parent supplies:
+  - dependency version management (its own parent is the `spring-boot-dependencies` BOM);
+  - plugin version management (compiler 3.16.0, surefire 3.6.1, clean 3.5.0, ...);
+  - sensible plugin configuration, including the `repackage` execution of
+    `spring-boot-maven-plugin`.
+  - `<relativePath/>` (empty) means "do not look for the parent in `../pom.xml`; fetch it
+    from the repository".
+- **`<properties>`** — named values used later with `${...}`: `java.version`,
+  `spring-modulith.version`, and `laundry.localBuildDir` (section 4.7).
+- **`<dependencyManagement>`** — versions for dependencies, without adding them yet
+  (section 4.5).
+- **`<dependencies>`** — the libraries the project actually uses (section 4.6).
+- **`<build>`** — the output directory and the plugins to configure (section 4.4.1).
 
-### 4.5 Version catalog and BOMs: versions live in exactly one place
+#### 4.4.1 Build plugins
 
-**`backend/gradle/libs.versions.toml`** is Gradle's **version catalog**:
+```xml
+<build>
+    <directory>${laundry.localBuildDir}</directory>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-compiler-plugin</artifactId>
+            <configuration>
+                <release>25</release>
+                <parameters>true</parameters>
+                <compilerArgs><arg>-Xlint:all</arg></compilerArgs>
+            </configuration>
+        </plugin>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+                <systemPropertyVariables>
+                    <laundry.modulithDocsDir>${project.build.directory}/spring-modulith-docs</laundry.modulithDocsDir>
+                </systemPropertyVariables>
+            </configuration>
+        </plugin>
+        <plugin>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-maven-plugin</artifactId>
+        </plugin>
+    </plugins>
+</build>
+```
 
-```toml
-[versions]
-spring-boot = "4.2.1"
-spring-modulith = "2.2.0"
+- **`maven-compiler-plugin`** — the Java 25 settings above.
+- **`maven-surefire-plugin`** — the test runner. Besides running JUnit, it passes the
+  `laundry.modulithDocsDir` system property to the forked test JVM. `ModularityTest` reads
+  it so the generated PlantUML diagrams land in Maven's real build directory (which is
+  redirected on this machine, section 4.7).
+- **`spring-boot-maven-plugin`** — adds `spring-boot:run` and the `repackage` goal that
+  replaces the plain jar with an executable **fat jar** (application classes + all
+  dependency jars + Boot launcher). The original jar is kept as `.jar.original`.
 
-[libraries]
-spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
-spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+### 4.5 Parent POM, BOMs and `dependencyManagement`: versions live in one place
+
+A **BOM** (Bill of Materials) is a POM that contains only a "known-good versions" list:
+`group:artifact` → version, for hundreds of libraries tested together. Spring Boot's BOM
+pins Spring Framework, Jackson, Tomcat, JUnit, AssertJ, Mockito, ... Spring Modulith's BOM
+pins all `org.springframework.modulith:*` artifacts.
+
+Maven gives us those versions in two ways:
+
+1. **Inheritance:** `spring-boot-starter-parent` is our `<parent>`, and it inherits from
+   `spring-boot-dependencies`. Its `<dependencyManagement>` is therefore ours automatically.
+2. **Import:** a BOM from another project can be imported into our own
+   `<dependencyManagement>`:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-bom</artifactId>
+            <version>${spring-modulith.version}</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+```
+
+`<type>pom</type>` + `<scope>import</scope>` is a special case valid only inside
+`<dependencyManagement>`: "merge that BOM's version list into mine". It does **not** add a
+runtime dependency.
+
+That is why every dependency below carries **no `<version>`**:
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-webmvc</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.modulith</groupId>
+        <artifactId>spring-modulith-starter-core</artifactId>
+    </dependency>
+
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-test</artifactId>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-webmvc-test</artifactId>
+        <scope>test</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.modulith</groupId>
+        <artifactId>spring-modulith-starter-test</artifactId>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
+```
+
+**Scopes** decide where a dependency is visible:
+
+| Scope | Available in | Packaged in the jar? |
+|---|---|---|
+| default (`compile`) | compile, tests, runtime | yes |
+| `test` | compile and run of tests only | no |
+| `runtime` | runtime and tests, not compile | yes |
+| `provided` | compile and tests, supplied at runtime | no |
+
+If you need a version in a command, ask Maven instead of guessing:
+
+```
+> .\mvnw.cmd dependency:tree
 ...
-
-[plugins]
-spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+[INFO] +- org.springframework.boot:spring-boot-starter-webmvc:jar:4.2.1:compile
+[INFO] +- org.springframework.modulith:spring-modulith-starter-core:jar:2.2.0:compile
+...
 ```
 
-Gradle turns this file into a type-safe `libs` accessor: `spring-boot-starter-webmvc`
-becomes `libs.spring.boot.starter.webmvc`, `spring-boot` plugin becomes
-`libs.plugins.spring.boot`. Bumping Spring Boot means editing one line in this file.
+Bumping Spring Boot means editing the `<parent>` version; bumping Spring Modulith means
+editing `<spring-modulith.version>` property. Everything aligned with them follows.
 
-Notice the library entries carry **no version** (except the BOM itself). That comes from the
-BOM — a **Bill of Materials**, imported in `build.gradle.kts` with `platform(...)`:
-
-```kotlin
-dependencies {
-    implementation(platform(libs.spring.boot.bom))
-    implementation(platform(libs.spring.modulith.bom))
-
-    implementation(libs.spring.boot.starter.webmvc)
-    implementation(libs.spring.boot.starter.actuator)
-    implementation(libs.spring.modulith.starter.core)
-
-    testImplementation(libs.spring.boot.starter.test)
-    testImplementation(libs.spring.boot.starter.webmvc.test)
-    testImplementation(libs.spring.modulith.starter.test)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-```
-
-A BOM is a list of "group:artifact → known-good version" entries. `spring-boot-dependencies`
-pins Spring Framework, Jackson, Tomcat, JUnit, AssertJ and hundreds more to versions tested
-together. Spring Modulith's BOM pins all `org.springframework.modulith:*` artifacts.
-That is why `spring-boot-starter-webmvc` needs no `:4.2.1` after it.
+> **Coming from Gradle:** if you saw the first version of this repo, the mapping is:
+> `build.gradle.kts` + `settings.gradle.kts` → `pom.xml`; version catalog `libs.versions.toml`
+> and `platform(...)` → parent POM + `<dependencyManagement>` with BOM import; tasks
+> (`test`, `bootRun`, `bootJar`) → phases/goals (`test`, `spring-boot:run`, `package`);
+> `gradlew.bat` → `mvnw.cmd`; `~/.gradle` → `~/.m2`. Same Spring application, same
+> dependency versions, different build engine.
 
 ### 4.6 Starters — dependency bundles with auto-configuration
 
@@ -283,28 +426,64 @@ A **starter** is an empty jar whose POM pulls in a bundle of libraries. The ones
 > annotations such as `@AutoConfigureMockMvc` live in
 > `org.springframework.boot.webmvc.test.autoconfigure`.
 
-### 4.7 The OneDrive build-directory override
+### 4.7 Build output and the OneDrive override
 
-The project sits inside a OneDrive folder. On Windows, OneDrive briefly locks freshly
-written files while syncing, so Gradle intermittently failed with *"Unable to delete
-directory build/..."*. The fix is three lines at the top of `build.gradle.kts`:
+Maven's normal build directory is `backend/target/` (`classes`, `test-classes`,
+`surefire-reports`, the jar, generated docs). `.\mvnw.cmd clean` deletes it.
 
-```kotlin
-providers.gradleProperty("laundry.localBuildDir").orNull?.let { dir ->
-    layout.buildDirectory.set(file(dir))
-}
+The repository sits inside a OneDrive folder on Windows. During this step `mvn clean`
+failed with:
+
+```
+Failed to execute goal org.apache.maven.plugins:maven-clean-plugin:3.5.0:clean ...
+Failed to delete ...\backend\target\classes\com\laundry\audit\internal
 ```
 
-and a **user-level** `C:\Users\choua\.gradle\gradle.properties` (never committed):
+OneDrive briefly holds files while syncing, so bulk deletion hits transient locks. The
+fix uses a **POM property with a portable default** plus a **machine-level override**:
 
-```properties
-laundry.localBuildDir=C:/Users/choua/AppData/Local/laundry-platform-build/backend
+In `backend/pom.xml`:
+
+```xml
+<properties>
+    <laundry.localBuildDir>${project.basedir}/target</laundry.localBuildDir>
+</properties>
+
+<build>
+    <directory>${laundry.localBuildDir}</directory>
+    ...
+</build>
 ```
 
-On this machine all build output (`classes`, `reports`, jars) goes to that local folder;
-on CI or any normal machine `laundry.localBuildDir` is unset and Gradle uses the standard
-`backend/build/`. `build/spring-modulith-docs/` mentioned later therefore lives at
-`C:\Users\choua\AppData\Local\laundry-platform-build\backend\spring-modulith-docs\` here.
+In the **user-level** `C:\Users\choua\.m2\settings.xml` (never committed; outside the repo):
+
+```xml
+<profiles>
+    <profile>
+        <id>local-build-dir</id>
+        <properties>
+            <laundry.localBuildDir>C:/Users/choua/AppData/Local/laundry-platform-build/backend-maven</laundry.localBuildDir>
+        </properties>
+    </profile>
+</profiles>
+<activeProfiles>
+    <activeProfile>local-build-dir</activeProfile>
+</activeProfiles>
+```
+
+Maven merges active settings-profile properties over POM properties, so on this machine:
+
+- the build directory is `C:\Users\choua\AppData\Local\laundry-platform-build\backend-maven`;
+- `mvn clean` deletes that folder (`Deleting ...\backend-maven`), away from OneDrive;
+- the compiled jar ends up at
+  `C:\Users\choua\AppData\Local\laundry-platform-build\backend-maven\laundry-backend-0.0.1-SNAPSHOT.jar`;
+- generated PlantUML docs go to
+  `C:\Users\choua\AppData\Local\laundry-platform-build\backend-maven\spring-modulith-docs\`.
+
+On CI or any normal machine the property is not overridden, so the build directory is the
+standard `backend/target/` and nothing about the setup is machine-specific in the repo.
+(`ModularityTest` still creates an empty default `backend/target/spring-modulith-docs`
+folder as a side effect of `Documenter.Options.defaults()`; it is ignored by git.)
 
 ---
 
@@ -378,22 +557,24 @@ management:
 
 ### 5.3 Running it
 
-```
+```powershell
 cd backend
-.\gradlew.bat bootRun
+.\mvnw.cmd spring-boot:run
 ```
 
-Startup log (abridged, from the actual run):
+Startup log (abridged, from an actual Maven run):
 
 ```
+[INFO] --- spring-boot:4.2.1:run (default-cli) @ laundry-backend ---
+
   .   ____          _            __ _ _
  :: Spring Boot ::                (v4.2.1)
+
 ... Starting LaundryApplication using Java 27.0.1.1 ...
 ... Tomcat initialized with port 8080 (http)
-... Starting service [Tomcat]
 ... Tomcat started on port 8080 (http) with context path '/'
 ... Exposing 2 endpoints beneath base path '/actuator'
-... Started LaundryApplication in 4.487 seconds
+... Started LaundryApplication in 4.149 seconds
 ```
 
 Then, from another terminal:
@@ -476,7 +657,13 @@ Three tests in the class:
 |---|---|
 | `containsThePlannedModules()` | the ten modules of the plan are detected (`getBasePackage().getName()` returns `com.laundry.custody`, ...) |
 | `boundaryRulesHold()` | `verify()` passes: no forbidden dependency, no cycle, no internal leak |
-| `writesModuleDocumentation()` | generates PlantUML/C4 diagrams of modules into `spring-modulith-docs/` (in this machine: under `C:\Users\choua\AppData\Local\laundry-platform-build\backend\spring-modulith-docs\`) |
+| `writesModuleDocumentation()` | generates PlantUML/C4 diagrams into `spring-modulith-docs/` under the Maven build directory |
+
+`writesModuleDocumentation()` uses `Documenter.Options.defaults().withOutputFolder(...)`.
+The folder comes from `System.getProperty("laundry.modulithDocsDir")`, which the Surefire
+plugin sets to `${project.build.directory}/spring-modulith-docs` (falling back to
+`target/spring-modulith-docs` if run outside Maven). On this machine the files are written
+to `C:\Users\choua\AppData\Local\laundry-platform-build\backend-maven\spring-modulith-docs\`.
 
 Right now `components.puml` is empty of arrows because modules contain no code that calls
 each other yet. As soon as custody calls fulfilment in a later step, the arrow appears in
@@ -540,26 +727,46 @@ and missing Actuator wiring — before anyone deploys.
 
 ### 7.3 Running them
 
-```
-> .\gradlew.bat test --rerun-tasks --console=plain
+```powershell
+> .\mvnw.cmd -B clean test
 ...
-> Task :test
-
-ApplicationSmokeTest > healthEndpointIsUp() PASSED
-
-ModularityTest > boundaryRulesHold() PASSED
-
-ModularityTest > containsThePlannedModules() PASSED
-
-ModularityTest > writesModuleDocumentation() PASSED
-
-BUILD SUCCESSFUL
+[INFO] --- compiler:3.16.0:compile (default-compile) @ laundry-backend ---
+[INFO] Compiling 21 source files with javac [debug parameters release 25] to ...
+...
+[INFO] --- surefire:3.6.1:test (default-test) @ laundry-backend ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] Running com.laundry.ApplicationSmokeTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0 -- in com.laundry.ApplicationSmokeTest
+[INFO] Running com.laundry.ModularityTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0 -- in com.laundry.ModularityTest
+[INFO]
+[INFO] Results:
+[INFO]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
 ```
 
-Test framework: **JUnit 5** (Jupiter) runs the tests through the Gradle `test` task; the
-HTML report is written to `reports/tests/test/index.html`; XML results are in
-`test-results/test/`. `--rerun-tasks` forces tasks to run again even if Gradle thinks
-nothing changed (otherwise it prints `UP-TO-DATE`).
+Test framework: **JUnit 5** (Jupiter) on the test classpath; Maven's **Surefire** plugin
+auto-detects the JUnit Platform provider and runs the tests during the `test` phase.
+Results are written to `surefire-reports/` under the Maven build directory
+(`com.laundry.ApplicationSmokeTest.txt`, `com.laundry.ModularityTest.txt`, and the matching
+`TEST-*.xml` files).
+
+Run one class only:
+
+```powershell
+> .\mvnw.cmd -B test "-Dtest=ModularityTest"
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+```
+
+`clean` just forces a fresh build: it deletes the build directory so no compiled class or
+stale test result can hide a problem.
+
+> **Harmless warning you will see:** Boot's test starter brings Mockito, which prints
+> `Mockito is currently self-attaching to enable the inline-mock-maker` (and a
+> `Java agent has been loaded dynamically` JDK warning) on the test JVM. Our tests do not
+> use Mockito; the warning does not fail the build. It will be revisited when test tooling
+> is configured properly in Step 2.
 
 ---
 
@@ -567,12 +774,13 @@ nothing changed (otherwise it prints `UP-TO-DATE`).
 
 | Check | Result |
 |---|---|
-| `.\gradlew.bat test --rerun-tasks` | 4 tests passed (`ApplicationSmokeTest` ×1, `ModularityTest` ×3) |
+| `.\mvnw.cmd clean test` | 4 tests passed (`ApplicationSmokeTest` ×1, `ModularityTest` ×3) |
+| `.\mvnw.cmd test "-Dtest=ModularityTest"` | 3 tests passed |
 | Deliberately forbidden import | build fails with the violation message in section 6.3 |
-| `.\gradlew.bat bootRun` + `curl /actuator/health` | HTTP 200 `{"groups":["liveness","readiness"],"status":"UP"}` |
+| `.\mvnw.cmd spring-boot:run` + `curl /actuator/health` | HTTP 200 `{"groups":["liveness","readiness"],"status":"UP"}` |
 | `curl /actuator/info` | HTTP 200 |
 | `curl /actuator/env` | HTTP 404 (not exposed) |
-| `.\gradlew.bat bootJar` | produces `laundry-backend-0.0.1-SNAPSHOT.jar` (~27 MB fat jar) |
+| `.\mvnw.cmd package` | produces `laundry-backend-0.0.1-SNAPSHOT.jar` (about 27 MB executable fat jar) in the build directory |
 | Compiled class version | major 69 = Java 25 bytecode |
 
 ---
@@ -580,8 +788,8 @@ nothing changed (otherwise it prints `UP-TO-DATE`).
 ## 9. What comes next
 
 **Step 2 — developer workflow (Phase 0, item 2):** formatting, the CI pipeline on GitHub
-Actions (the same command locally and in CI), a bootstrap script that checks prerequisites
-and starts what is needed, and a Dockerfile for the backend jar.
+Actions (the same `.\mvnw.cmd` command locally and in CI), a bootstrap script that checks
+prerequisites and starts what is needed, and a Dockerfile for the backend jar.
 
 Then **Step 3** writes the canonical state catalogue and the pure state machines in Java
 with property-based tests — you will meet `jqwik`, invariants and why state machines are
@@ -592,28 +800,33 @@ Testcontainers.
 
 ## 10. Exercises
 
-1. **Run everything.** From `backend/`, run `.\gradlew.bat test`, then
-   `.\gradlew.bat bootRun`, open <http://localhost:8080/actuator/health> in a browser, stop
-   with `Ctrl+C`.
+1. **Run everything.** From `backend/`, run `.\mvnw.cmd clean test`, then
+   `.\mvnw.cmd spring-boot:run`, open <http://localhost:8080/actuator/health> in a browser,
+   stop with `Ctrl+C`.
 2. **Break a boundary on purpose.**
    - Create `backend/src/main/java/com/laundry/custody/CustodyProbe.java`:
      `package com.laundry.custody; public final class CustodyProbe { public static String hi() { return "hi"; } }`
    - Create `backend/src/main/java/com/laundry/provider/internal/Sneaky.java` calling
      `CustodyProbe.hi()`.
-   - Run `.\gradlew.bat test --tests "com.laundry.ModularityTest"`. Read the violation
-     message: which module, which file, which allowed targets?
+   - Run `.\mvnw.cmd test "-Dtest=ModularityTest"`. Read the violation message: which
+     module, which file, which allowed targets?
    - Delete both files and confirm the build is green again.
 3. **A second boundary rule.** Put a class in `com.laundry.custody.internal` and try to
-   use it from `com.laundry.fulfilment` (even though `fulfilment` cannot depend on custody
-   anyway, try from `resolution`, which may use custody's public root). What does the
-   violation say about "non-exposed" types?
+   use it from `com.laundry.resolution` (which may use custody's public root, but not its
+   internals). What does the violation say about "non-exposed" types?
 4. **Change the port from the environment.** In PowerShell:
-   `$env:SERVER_PORT=9090; .\gradlew.bat bootRun`, then call
-   `http://localhost:9090/actuator/health`. Remove the variable afterwards.
-5. **Read the docs** (official, free):
+   `$env:SERVER_PORT=9090; .\mvnw.cmd spring-boot:run`, then call
+   `http://localhost:9090/actuator/health`. Remove the variable afterwards
+   (`Remove-Item Env:SERVER_PORT`).
+5. **Inspect what Maven resolved.**
+   - `.\mvnw.cmd dependency:tree` — find the Spring Boot, Spring Modulith and JUnit versions.
+   - `.\mvnw.cmd help:effective-pom` — search for `maven-compiler-plugin` and confirm
+     `release` 25 and `-Xlint:all` came from our POM.
+6. **Read the docs** (official, free):
    - Spring Boot reference — <https://docs.spring.io/spring-boot/>
    - Spring Modulith reference — <https://docs.spring.io/spring-modulith/reference/>
-   - Gradle user manual (Kotlin DSL, wrapper) — <https://docs.gradle.org/current/userguide/userguide.html>
+   - Apache Maven guides (lifecycle, POM, plugins) — <https://maven.apache.org/guides/>
+   - Maven Wrapper — <https://maven.apache.org/wrapper/>
 
 ---
 
@@ -623,11 +836,20 @@ Testcontainers.
 |---|---|
 | **JDK / JVM** | Java Development Kit (compiler + runtime + tools) / Java Virtual Machine that runs bytecode |
 | **`--release 25`** | javac flag that compiles at Java 25 syntax, API and bytecode level regardless of the JDK running it |
-| **Gradle wrapper** | `gradlew` + `gradle-wrapper.jar` + properties: downloads and runs a pinned Gradle version |
-| **Task** | A unit of build work in Gradle (`test`, `bootRun`, `bootJar`, ...) |
-| **Kotlin DSL** | Kotlin-based build script language (`*.gradle.kts`) |
-| **Version catalog** | `gradle/libs.versions.toml`: one place for versions exposed as the `libs` accessor |
-| **BOM / platform** | Bill of Materials: a POM that pins compatible versions; imported with `platform(...)` |
+| **Maven** | Java build tool that runs lifecycles of phases through plugins |
+| **POM** | Project Object Model — `pom.xml`, the project's build definition |
+| **Coordinates** | `groupId` + `artifactId` + `version` that identify a Maven artifact |
+| **Maven Wrapper** | `mvnw` / `mvnw.cmd` + `.mvn/wrapper/maven-wrapper.properties`: downloads and runs a pinned Maven version |
+| **Local repository** | `~/.m2/repository`: cache of downloaded jars and POMs |
+| **Parent POM** | A POM we inherit from (`spring-boot-starter-parent`): brings dependency/plugin management and configuration |
+| **BOM** | Bill of Materials: a POM listing known-good versions; inherited via parent or imported in `<dependencyManagement>` with `<scope>import</scope>` |
+| **`dependencyManagement`** | Declares versions for dependencies without adding them; `<dependencies>` adds them without repeating versions |
+| **Dependency scope** | Where a dependency is available: default `compile`, `test`, `runtime`, `provided` |
+| **Plugin / goal** | A Maven plugin provides goals (`compiler:compile`, `surefire:test`); goals bind to lifecycle phases or run directly |
+| **Lifecycle / phase** | Ordered build steps: `validate → compile → test → package → verify → install → deploy`; running a phase runs earlier phases |
+| **Surefire** | Maven plugin that runs JUnit tests in the `test` phase |
+| **`spring-boot-maven-plugin`** | Adds `spring-boot:run` and `repackage` (executable fat jar) |
+| **Fat jar** | Jar containing our classes, all dependency jars and a Boot launcher: `java -jar` runs the app |
 | **Starter** | A dependency bundle that brings libraries plus Spring Boot auto-configuration |
 | **Bean** | An object created and managed by the Spring application context |
 | **Component scan** | Automatic discovery of Spring beans under the application's root package |

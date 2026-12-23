@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Spring Boot's parent POM: pins compatible library versions (the "BOM"),
+         configures the compiler, surefire, resources and the spring-boot plugin. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.1</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.laundry</groupId>
+    <artifactId>laundry-backend</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>laundry-backend</name>
+    <description>Trust-first laundry marketplace backend: Spring Boot modular monolith</description>
+
+    <properties>
+        <!-- ADR-002: source level is Java 25 LTS. The compiler plugin below passes
+             the release 25 flag, so the build compiles against the Java 25 language
+             level and API even when Maven runs on a newer JDK (JDK 27 here). -->
+        <java.version>25</java.version>
+        <spring-modulith.version>2.2.0</spring-modulith.version>
+        <!-- Build output goes to Maven's standard target/ by default. On a machine where
+             the repository lives in a synced folder (OneDrive on Windows) and delete
+             operations hit transient file locks, a user-level ~/.m2/settings.xml profile
+             can override this property to a local path outside the synced folder. -->
+        <laundry.localBuildDir>${project.basedir}/target</laundry.localBuildDir>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Modulith BOM. Spring Boot's own BOM comes from the parent above;
+                 dependency declarations below therefore carry no versions. -->
+            <dependency>
+                <groupId>org.springframework.modulith</groupId>
+                <artifactId>spring-modulith-bom</artifactId>
+                <version>${spring-modulith.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <!-- Web layer: Spring MVC + embedded Tomcat. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- Production-ready endpoints: /actuator/health, /actuator/info. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!-- Spring Modulith: module model, event publication registry, boundary verification. -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-starter-core</artifactId>
+        </dependency>
+
+        <!-- Tests: JUnit 5, AssertJ, Spring Test, MockMvc, Modulith test support + ArchUnit. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <directory>${laundry.localBuildDir}</directory>
+        <plugins>
+            <!-- Keeps method parameter names in the bytecode (Spring binding needs them). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <release>25</release>
+                    <parameters>true</parameters>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+            <!-- Surefire runs JUnit 5 on the test classpath. It also passes the Maven
+                 build directory to ModularityTest so the generated PlantUML docs land
+                 next to the rest of the build output. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <laundry.modulithDocsDir>${project.build.directory}/spring-modulith-docs</laundry.modulithDocsDir>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <!-- Packages an executable "fat jar" and provides `mvn spring-boot:run`. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

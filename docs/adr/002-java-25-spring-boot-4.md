@@ -1,6 +1,7 @@
 # ADR 002 — Java 25 LTS and Spring Boot 4.2
 
-- **Status:** Accepted
+- **Status:** Accepted (amended by [ADR 012](012-maven-build-tool.md) for the build tool
+  only: Maven replaces the plan's Gradle; every Java and Spring Boot decision below stands)
 - **Date:** 2026-12-22
 - **Plan reference:** Section 4, ADR 002 ("Supported backend")
 
@@ -16,17 +17,20 @@ surprise upgrades.
 
 ## Decision
 
-- **Java 25 LTS** as the source level (`options.release = 25`).
+- **Java 25 LTS** as the source level (`<release>25</release>` on `maven-compiler-plugin`,
+  passed to `javac` as `--release 25`).
 - **Spring Boot 4.2.1** (latest patch of the 4.2 line at the time of writing) with the
   matching **Spring Modulith 2.2.0** BOM. Spring Modulith 2.2.0 is built against Spring
   Boot 4.2.
-- Versions are declared once in `backend/gradle/libs.versions.toml` (the Gradle version
-  catalog); dependency lines carry no versions. Upgrades are a one-line change there.
+- Versions are declared once in `backend/pom.xml` (the Spring Boot parent version and
+  the `spring-modulith.version` property, with the build tool decision recorded in
+  [ADR 012](012-maven-build-tool.md)); dependency lines carry no versions. Upgrades are a
+  one-line change there.
 - Patch and minor upgrades arrive through automated pull requests (Renovate, from Step 2),
   waiting 14 days for non-security releases; critical vulnerabilities are patched within
   48 hours, high within 7 days.
 
-**Note on this machine:** it has JDK 27 installed, not JDK 25. Gradle runs on JDK 27 and
+**Note on this machine:** it has JDK 27 installed, not JDK 25. Maven runs on JDK 27 and
 compiles with `--release 25`, so the code is limited to the Java 25 language level and API
 and stays portable to a JDK 25 toolchain in CI or production.
 

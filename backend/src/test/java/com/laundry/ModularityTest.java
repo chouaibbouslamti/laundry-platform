@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.modulith.docs.Documenter;
 
+import java.nio.file.Path;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -35,11 +37,18 @@ class ModularityTest {
 
     /**
      * Not an assertion: renders the module dependency diagram and per-module diagrams
-     * into {@code build/spring-modulith-docs/} as PlantUML, regenerated on every test run.
+     * as PlantUML into the build directory (passed in by Maven Surefire), regenerated
+     * on every test run.
      */
     @Test
     void writesModuleDocumentation() {
-        new Documenter(MODULES)
+        String outputFolder = System.getProperty(
+                "laundry.modulithDocsDir", "target/spring-modulith-docs");
+
+        Documenter.Options options = Documenter.Options.defaults()
+                .withOutputFolder(Path.of(outputFolder).toAbsolutePath().toString());
+
+        new Documenter(MODULES, options)
                 .writeModulesAsPlantUml()
                 .writeIndividualModulesAsPlantUml();
     }

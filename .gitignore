@@ -1,7 +1,5 @@
-# --- Java / Gradle -----------------------------------------------------------
-.gradle/
-build/
-!gradle/wrapper/gradle-wrapper.jar
+# --- Java / Maven -----------------------------------------------------------
+target/
 *.class
 *.log
 hs_err_pid*
