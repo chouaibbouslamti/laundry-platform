@@ -5,6 +5,9 @@
  * (added in later steps): {@code acceptQuotation()} and the {@code QuotationAccepted} event. {@code
  * fulfilment} reacts to that event in the same transaction, so an accepted quotation becomes an
  * order atomically.
+ *
+ * <p>Pure request and quotation state machines already live in {@code internal.domain} and are
+ * catalogued in {@code docs/state-catalogue.md}.
  */
 @ApplicationModule(
     displayName = "Booking",

@@ -796,10 +796,14 @@ Declarative Pipeline running the same
 the plan's GitHub Actions default (ADR 013), and SeaweedFS replaced MinIO because official
 MinIO images are no longer published (ADR 014).
 
-Then **Step 3** writes the canonical state catalogue and the pure state machines in Java
-with property-based tests — you will meet `jqwik`, invariants and why state machines are
-pure functions. Step 4 brings PostgreSQL + PostGIS in Docker, Flyway migrations and
-Testcontainers.
+**Step 3 — [canonical state machines](03-state-machines.md) (Phase 1, item 2):** the
+canonical state catalogue and five pure Java state machines (request, quotation, order,
+transport leg, inventory revision) with immutable aggregates, JUnit 5 example tests and
+jqwik property-based tests over random command sequences. Holds are flags, payment and
+processing progress are separate fields, delivery timeout goes to an admin review state
+instead of auto-confirming, and a locked revision never changes (ADR 015). The next step,
+**Step 4**, brings PostgreSQL 18 + PostGIS in Docker, Flyway migrations, persistence with
+Spring and Testcontainers.
 
 ---
 

@@ -5,6 +5,9 @@
  * transition(command)} and {@code placeHold()}. An order stores state, hold, payment status and
  * processing step separately; a hold blocks progress commands and never changes the state, so the
  * order resumes exactly where it stopped.
+ *
+ * <p>The pure order and transport leg state machines already live in {@code internal.domain} and
+ * are catalogued in {@code docs/state-catalogue.md}.
  */
 @ApplicationModule(
     displayName = "Fulfilment",

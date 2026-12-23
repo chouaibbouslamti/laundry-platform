@@ -6,6 +6,9 @@
  * fixes its contents. Public contract (added in later steps): {@code lockRevision()} and the {@code
  * InventoryLocked} event.
  *
+ * <p>Pure inventory revision and dual-confirmation state machine already lives in {@code
+ * internal.domain} and is catalogued in {@code docs/state-catalogue.md}.
+ *
  * <p>May call {@code fulfilment} to advance the order, {@code booking} for the accepted quotation
  * prices, and {@code identity} for the acting user.
  */

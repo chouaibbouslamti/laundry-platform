@@ -17,6 +17,7 @@ that supersedes or amends it.
 | [012](012-maven-build-tool.md) | Maven 3.9.16 as the backend build tool (instead of the plan's Gradle) | Accepted |
 | [013](013-jenkins-ci-cd.md) | Jenkins Pipeline (`Jenkinsfile`) as CI/CD, instead of GitHub Actions | Accepted |
 | [014](014-local-object-storage-seaweedfs.md) | SeaweedFS as the local S3-compatible store, since official MinIO images are gone | Accepted |
+| [015](015-state-catalogue-and-pure-state-machines.md) | Canonical state catalogue, pure Java state machines for request/quotation/order/transport leg/revision, jqwik properties in the build | Accepted |
 
 ADR 003 (Next.js web clients, no Flutter), 004 (server-side session cookie), 005
 (PostgreSQL 18 + PostGIS), 006 (Modulith event registry + db-scheduler), 007 (one
@@ -24,5 +25,5 @@ instance, no Redis yet), 008 (SSE chat), 009 (cash first behind a PaymentGateway
 010 (ownership checks in services, no row-level security yet), 011 (Docker Compose on one
 host) are recorded when the corresponding step needs them.
 
-ADR 012, 013 and 014 are outside the plan's numbered table: they record tooling changes
-made after the plan was written.
+ADR 012-015 are outside the plan's numbered table: they record decisions made during the
+build (tooling changes for 012-014 and the state-machine catalogue for 015).

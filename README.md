@@ -23,6 +23,7 @@ project: every step is explained in [`docs/learning/`](docs/learning/README.md).
 |---|---|---|---|
 | 1 | Phase 0 — Foundations | Monorepo skeleton, Maven + Spring Boot 4.2 + Spring Modulith backend, 10 module placeholders with enforced boundaries, Actuator health endpoint, first tests | [01-foundations.md](docs/learning/01-foundations.md) |
 | 2 | Phase 0 — Foundations | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), non-root backend runtime image, bootstrap scripts, Jenkins Pipeline (`Jenkinsfile`) building, testing, archiving and smoke-testing the image | [02-developer-workflow.md](docs/learning/02-developer-workflow.md) |
+| 3 | Phase 1 — Core domain | Canonical state catalogue and five pure Java state machines (request, quotation, order with separate hold/payment/processing step, transport leg, inventory revision with dual confirmation), tested by JUnit 5 examples and jqwik properties over 52,000 random cases (10,000-try command sequences per machine) | [03-state-machines.md](docs/learning/03-state-machines.md) |
 
 The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/README.md).
 
@@ -103,6 +104,9 @@ The local Jenkins is a learning/demo instance (security off, root + Docker socke
 | [docs/learning/README.md](docs/learning/README.md) | Index of the step-by-step learning guides, commands cheat sheet, planned steps |
 | [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1 explained: Maven, Spring Boot, Spring Modulith, the module map, tests |
 | [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
+| [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3 explained: state machines, immutable aggregates, JUnit 5, property-based testing with jqwik |
+| [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for request, quotation, order, transport leg and inventory revision |
+| [docs/adr/015-state-catalogue-and-pure-state-machines.md](docs/adr/015-state-catalogue-and-pure-state-machines.md) | Why the catalogue takes these positions (holds as flags, no auto-completion, adopted edges) |
 | [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
 | [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
 | [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |

@@ -17,7 +17,7 @@ Read the guide for the step first, then open the code next to it.
 |---|---|---|---|
 | 1 | Phase 0 — Foundations | [01-foundations.md](01-foundations.md) | Monorepo layout, Maven wrapper, `pom.xml`, parent POM and BOMs, lifecycle phases and plugins, Spring Boot auto-configuration, embedded Tomcat, Actuator health, Spring Modulith modules and the boundary test, JUnit 5 + MockMvc |
 | 2 | Phase 0 — Foundations | [02-developer-workflow.md](02-developer-workflow.md) | Maven quality gates (Spotless, Error Prone + `-Werror`, Enforcer), Docker images and Dockerfiles, Docker Compose health checks, bootstrap scripts, SeaweedFS vs MinIO, Jenkins controller/agent/stages and a Declarative Pipeline with artifacts, JUnit reports and an image smoke test |
-| 3 | Phase 1 — Core domain | _planned_ | The canonical state catalogue, pure state machines in Java, unit and property-based tests (jqwik) |
+| 3 | Phase 1 — Core domain | [03-state-machines.md](03-state-machines.md) | Canonical state catalogue, pure Java state machines (order with separate hold, payment and processing step; request; quotation; transport leg; inventory revision with dual confirmation), immutable aggregates, JUnit 5 examples and jqwik property-based tests over 10,000 random command sequences per machine |
 | 4 | Phase 1 — Core domain | _planned_ | PostgreSQL 18 + PostGIS in Docker, Flyway migrations, persistence with Spring, integration tests with Testcontainers |
 | 5 | Phase 1 — Core domain | _planned_ | `Money` value type, double-entry ledger, zero-sum posting property test |
 | 6 | Phase 1 — Core domain | _planned_ | Identity: OTP login, sessions, roles, Spring Security; audit events, Modulith event publication registry, idempotency filter |
@@ -51,8 +51,9 @@ for jars).
    and the step's guide written here.
 3. **We keep the plan's decisions** (ADRs in [`../adr/`](../adr/README.md)) and write a new
    ADR whenever we change or add a significant decision. ADR 012 records the switch from
-   the plan's Gradle tooling to Maven, ADR 013 the switch to Jenkins CI/CD, and ADR 014
-   SeaweedFS instead of MinIO for local object storage.
+   the plan's Gradle tooling to Maven, ADR 013 the switch to Jenkins CI/CD, ADR 014
+   SeaweedFS instead of MinIO for local object storage, and ADR 015 the canonical state
+   catalogue and pure state machines.
 4. **Every new concept gets a short explanation** in the guide of the step that introduces it.
 
 ---
@@ -66,7 +67,8 @@ Run from `laundry-platform\backend`:
 | `.\mvnw.cmd spotless:apply` | auto-format Java with Google Java Format |
 | `.\mvnw.cmd -B clean verify` | full local CI gate: Enforcer, Spotless, Error Prone, tests, jar |
 | `.\mvnw.cmd test` | compiles and runs all tests |
-| `.\mvnw.cmd test "-Dtest=ModularityTest"` | runs one test class only |
+| `.\mvnw.cmd test "-Dtest=ModularityTest"` | runs one JUnit test class only |
+| `.\mvnw.cmd -B test "-Dtest=OrderStateMachinePropertyTest"` | runs one jqwik property test class (seeded random command sequences) |
 | `.\mvnw.cmd spring-boot:run` | starts the app on <http://localhost:8080> (stop with `Ctrl+C`) |
 | `.\mvnw.cmd package` | tests + packages the executable jar |
 | `.\mvnw.cmd clean` | deletes the build output directory |
