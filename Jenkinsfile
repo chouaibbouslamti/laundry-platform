@@ -25,6 +25,9 @@ pipeline {
         // Keep Maven Wrapper distributions and artifacts in the persistent
         // Jenkins home so later builds do not re-download dependencies.
         MAVEN_USER_HOME = "${env.JENKINS_HOME}/.m2"
+        // Use BuildKit (buildx is installed in infra/jenkins/Dockerfile):
+        // faster builds, cache mounts and shared build cache on the Docker host.
+        DOCKER_BUILDKIT = '1'
         IMAGE_TAG = "build-${env.BUILD_NUMBER}"
     }
 
@@ -67,7 +70,7 @@ pipeline {
 
         stage('Container image') {
             steps {
-                sh 'docker build --pull -t "laundry-backend:${IMAGE_TAG}" -f backend/Dockerfile backend'
+                sh 'docker build -t "laundry-backend:${IMAGE_TAG}" -f backend/Dockerfile backend'
                 sh 'docker image inspect "laundry-backend:${IMAGE_TAG}" --format "built {{.RepoTags}} ({{.Size}} bytes)"'
             }
         }
