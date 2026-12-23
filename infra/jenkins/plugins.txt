@@ -1,0 +1,11 @@
+# Jenkins plugins required by the pipeline.
+# workflow-aggregator: Pipeline, Declarative Pipeline, pipeline-from-SCM, stages API.
+# git: clone the repository and detect changes.
+# junit: publish Surefire XML reports in the Jenkins UI.
+# timestamper: timestamps on console lines.
+# ws-cleanup: wipe the workspace before each build.
+workflow-aggregator
+git
+junit
+timestamper
+ws-cleanup

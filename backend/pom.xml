@@ -25,6 +25,13 @@
              level and API even when Maven runs on a newer JDK (JDK 27 here). -->
         <java.version>25</java.version>
         <spring-modulith.version>2.2.0</spring-modulith.version>
+
+        <!-- Build-quality tools, pinned explicitly so the whole team and Jenkins
+             agree on the same versions. -->
+        <spotless.version>3.12.0</spotless.version>
+        <error-prone.version>2.54.0</error-prone.version>
+        <maven-enforcer.version>3.7.0</maven-enforcer.version>
+
         <!-- Build output goes to Maven's standard target/ by default. On a machine where
              the repository lives in a synced folder (OneDrive on Windows) and delete
              operations hit transient file locks, a user-level ~/.m2/settings.xml profile
@@ -84,7 +91,59 @@
     <build>
         <directory>${laundry.localBuildDir}</directory>
         <plugins>
-            <!-- Keeps method parameter names in the bytecode (Spring binding needs them). -->
+            <!-- Fail the build early on the wrong toolchain instead of failing with
+                 a confusing compiler error halfway through. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>${maven-enforcer.version}</version>
+                <executions>
+                    <execution>
+                        <id>enforce-toolchain</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[25,)</version>
+                                </requireJavaVersion>
+                                <requireMavenVersion>
+                                    <version>[3.9.16,)</version>
+                                </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Formatting is part of the build: every lifecycle phase from
+                 `validate` onward fails when Java code is not formatted.
+                 Run `.\mvnw.cmd spotless:apply` to fix it automatically. -->
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <version>${spotless.version}</version>
+                <configuration>
+                    <java>
+                        <googleJavaFormat/>
+                        <removeUnusedImports/>
+                        <formatAnnotations/>
+                    </java>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>spotless-check</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Keeps method parameter names in the bytecode (Spring binding needs them).
+                 Error Prone runs as an annotation processor and adds bug-pattern checks
+                 on top of javac's -Xlint warnings. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -93,7 +152,18 @@
                     <parameters>true</parameters>
                     <compilerArgs>
                         <arg>-Xlint:all</arg>
+                        <arg>-Werror</arg>
+                        <arg>-XDcompilePolicy=simple</arg>
+                        <arg>-XDshould-stop.ifError=FLOW</arg>
+                        <arg>-Xplugin:ErrorProne</arg>
                     </compilerArgs>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>com.google.errorprone</groupId>
+                            <artifactId>error_prone_core</artifactId>
+                            <version>${error-prone.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <!-- Surefire runs JUnit 5 on the test classpath. It also passes the Maven

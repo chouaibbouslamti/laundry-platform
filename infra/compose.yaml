@@ -1,0 +1,75 @@
+name: laundry-platform
+
+# Local development dependencies. The backend is not wired to them yet:
+# PostgreSQL/Flyway arrive in Step 4 (Phase 1), object storage with evidence
+# uploads and mail with notifications in later steps. Only localhost ports are
+# published so nothing is exposed to the local network.
+#
+# Usage: copy .env.example to .env (or run scripts/bootstrap.ps1 -StartInfra),
+# then from the repository root:
+#   docker compose -f infra/compose.yaml up -d
+#   docker compose -f infra/compose.yaml ps
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-laundry}
+      POSTGRES_USER: ${POSTGRES_USER:-laundry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18 images store data under /var/lib/postgresql (not .../data).
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\"",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # MinIO stopped publishing Docker images in late 2025 (source-only
+  # distribution). SeaweedFS is an actively maintained S3-compatible server
+  # and fills the same local-development role. See ADR 014.
+  object-storage:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3"]
+    ports:
+      - "127.0.0.1:${S3_PORT:-9000}:8333"
+    volumes:
+      - object-storage-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O - http://127.0.0.1:9333/cluster/status >/dev/null || exit 1",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -q -O - http://127.0.0.1:8025/livez >/dev/null || exit 1",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  postgres-data:
+  object-storage-data:

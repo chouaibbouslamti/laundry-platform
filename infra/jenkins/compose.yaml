@@ -1,0 +1,36 @@
+# Local Jenkins controller for demonstrating the pipeline in this repository.
+# This is a convenience setup for development, not the production CI host:
+# it runs as root and gets the host Docker socket so the pipeline's image
+# stage can call Docker. On a real team Jenkins use dedicated agents (and no
+# root/socket in the controller).
+#
+#   docker compose -f infra/jenkins/compose.yaml up -d --build
+#   open http://localhost:8081
+#
+# No setup wizard is shown: security is disabled and plugins come preinstalled.
+
+services:
+  jenkins:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: laundry-jenkins:local
+    user: root
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: -Djenkins.install.runSetupWizard=false
+    ports:
+      - "127.0.0.1:8081:8080"
+      - "127.0.0.1:50000:50000"
+    volumes:
+      - jenkins-home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/login >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  jenkins-home:

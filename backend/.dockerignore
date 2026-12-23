@@ -1,0 +1,2 @@
+# Keep the Docker build context small: build output is produced inside the image.
+target/
