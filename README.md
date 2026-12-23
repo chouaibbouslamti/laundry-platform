@@ -22,7 +22,7 @@ project: every step is explained in [`docs/learning/`](docs/learning/README.md).
 | Step | Plan phase | What was built | Learning guide |
 |---|---|---|---|
 | 1 | Phase 0 — Foundations | Monorepo skeleton, Maven + Spring Boot 4.2 + Spring Modulith backend, 10 module placeholders with enforced boundaries, Actuator health endpoint, first tests | [01-foundations.md](docs/learning/01-foundations.md) |
-| 2 | Phase 0 — Foundations | Developer workflow, bootstrap, CI gates, formatting | _next_ |
+| 2 | Phase 0 — Foundations | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), non-root backend runtime image, bootstrap scripts, Jenkins Pipeline (`Jenkinsfile`) building, testing, archiving and smoke-testing the image | [02-developer-workflow.md](docs/learning/02-developer-workflow.md) |
 
 The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/README.md).
 
@@ -36,9 +36,10 @@ laundry-platform/
 ├── apps/         web/ (customer + provider PWA) and admin/ console  (Next.js, from Phase 2)
 ├── packages/     generated API client, shared UI, translations      (from Phase 2)
 ├── contracts/    openapi.yaml and event schemas                     (from Phase 2)
-├── infra/        Compose files, OpenTofu, Caddy, dashboards         (from Step 2 / Phase 0)
+├── infra/        local Compose stack + local Jenkins              (Caddy/OpenTofu/dashboards later)
+├── scripts/      bootstrap scripts now (seed, backup, restore later)
 ├── docs/         ADRs, learning guides, diagrams, runbooks
-├── scripts/      bootstrap, seed, backup, restore                   (from Step 2)
+├── Jenkinsfile   CI/CD pipeline definition (Declarative Pipeline)
 └── .env.example  names of environment variables, no values
 ```
 
@@ -47,14 +48,18 @@ laundry-platform/
 ## Quick start (backend only)
 
 Prerequisites: a JDK 25 or newer (this machine has JDK 27; the build compiles at the
-Java 25 language level) and Git. Maven is **not** required on your PATH — the repository
-ships the Maven Wrapper (`mvnw.cmd` on Windows, `mvnw` on macOS/Linux), which downloads
-and runs Maven 3.9.16 on first use.
+Java 25 language level), Git, and Docker (engine + Compose plugin). Maven is **not**
+required on your PATH — the repository ships the Maven Wrapper (`mvnw.cmd` on Windows,
+`mvnw` on macOS/Linux), which downloads and runs Maven 3.9.16 on first use.
+
+From the repository root:
 
 ```powershell
+.\scripts\bootstrap.ps1 -StartInfra   # check tools, create .env, start local deps
 cd backend
-.\mvnw.cmd test              # compiles, runs ModularityTest + ApplicationSmokeTest
-.\mvnw.cmd spring-boot:run   # starts the app on http://localhost:8080
+.\mvnw.cmd -B clean verify            # Enforcer, Spotless, Error Prone, tests, jar
+.\mvnw.cmd spotless:apply             # auto-format Java if the gate fails
+.\mvnw.cmd spring-boot:run            # starts the app on http://localhost:8080
 ```
 
 Then open <http://localhost:8080/actuator/health>. Expected response:
@@ -63,7 +68,25 @@ Then open <http://localhost:8080/actuator/health>. Expected response:
 {"groups":["liveness","readiness"],"status":"UP"}
 ```
 
-Stop the app with `Ctrl+C`.
+Stop the app with `Ctrl+C`. The local dependencies started by bootstrap are PostgreSQL 18
++ PostGIS on `127.0.0.1:5433`, SeaweedFS S3 on `127.0.0.1:9000` and Mailpit UI on
+<http://localhost:8025>; the backend is not wired to them until later steps. See
+[`infra/README.md`](infra/README.md) and [Step 2](docs/learning/02-developer-workflow.md).
+
+### Run the Jenkins pipeline locally
+
+```powershell
+docker compose -f infra/jenkins/compose.yaml up -d --build
+# open http://localhost:8081 and create a Pipeline job from SCM:
+#   repository https://github.com/chouaibbouslamti/laundry-platform.git
+#   branch */main, script path Jenkinsfile (or POST infra/jenkins/job.xml)
+```
+
+`Jenkinsfile` runs `./mvnw -B clean verify`, archives the jar, publishes JUnit results,
+builds `laundry-backend:build-<n>` and smoke-tests `/actuator/health` inside a container.
+The local Jenkins is a learning/demo instance (security off, root + Docker socket) on
+`127.0.0.1:8081` only. Step-by-step setup and the stage explanations are in
+[02-developer-workflow.md](docs/learning/02-developer-workflow.md).
 
 > **On this machine:** the repository sits inside OneDrive, where `mvn clean` hit
 > transient Windows file locks. A user-level `~/.m2/settings.xml` profile redirects the
@@ -79,10 +102,15 @@ Stop the app with `Ctrl+C`.
 |---|---|
 | [docs/learning/README.md](docs/learning/README.md) | Index of the step-by-step learning guides, commands cheat sheet, planned steps |
 | [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1 explained: Maven, Spring Boot, Spring Modulith, the module map, tests |
+| [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
+| [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
+| [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
 | [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |
 | [docs/adr/001-modular-monolith.md](docs/adr/001-modular-monolith.md) | Why one deployable with enforced module boundaries |
 | [docs/adr/002-java-25-spring-boot-4.md](docs/adr/002-java-25-spring-boot-4.md) | Why Java 25 LTS and Spring Boot 4.2 (and not 3.5) |
 | [docs/adr/012-maven-build-tool.md](docs/adr/012-maven-build-tool.md) | Why the backend uses Maven instead of the plan's Gradle tooling |
+| [docs/adr/013-jenkins-ci-cd.md](docs/adr/013-jenkins-ci-cd.md) | Why CI/CD uses Jenkins with a `Jenkinsfile` instead of GitHub Actions |
+| [docs/adr/014-local-object-storage-seaweedfs.md](docs/adr/014-local-object-storage-seaweedfs.md) | Why local object storage uses SeaweedFS instead of MinIO |
 
 ---
 

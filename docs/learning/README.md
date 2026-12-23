@@ -16,7 +16,7 @@ Read the guide for the step first, then open the code next to it.
 | Step | Plan phase | Guide | What you learn |
 |---|---|---|---|
 | 1 | Phase 0 — Foundations | [01-foundations.md](01-foundations.md) | Monorepo layout, Maven wrapper, `pom.xml`, parent POM and BOMs, lifecycle phases and plugins, Spring Boot auto-configuration, embedded Tomcat, Actuator health, Spring Modulith modules and the boundary test, JUnit 5 + MockMvc |
-| 2 | Phase 0 — Foundations | _planned_ | Developer workflow: formatting, CI pipeline, bootstrap script, local infrastructure |
+| 2 | Phase 0 — Foundations | [02-developer-workflow.md](02-developer-workflow.md) | Maven quality gates (Spotless, Error Prone + `-Werror`, Enforcer), Docker images and Dockerfiles, Docker Compose health checks, bootstrap scripts, SeaweedFS vs MinIO, Jenkins controller/agent/stages and a Declarative Pipeline with artifacts, JUnit reports and an image smoke test |
 | 3 | Phase 1 — Core domain | _planned_ | The canonical state catalogue, pure state machines in Java, unit and property-based tests (jqwik) |
 | 4 | Phase 1 — Core domain | _planned_ | PostgreSQL 18 + PostGIS in Docker, Flyway migrations, persistence with Spring, integration tests with Testcontainers |
 | 5 | Phase 1 — Core domain | _planned_ | `Money` value type, double-entry ledger, zero-sum posting property test |
@@ -34,7 +34,8 @@ The order may be adjusted as we go — this table is updated whenever a step is 
 | JDK | 27.0.1.1 (`java -version`) | running Maven and the app; the build compiles at Java 25 level |
 | Maven | not on PATH — use `backend\mvnw.cmd` (Maven 3.9.16) | building and testing |
 | Node.js | v26.15.1 | the Next.js web apps from Phase 2 |
-| Docker | 29.10.2 | PostgreSQL, MinIO and mail catcher from Step 4 |
+| Docker | 29.10.2 | local dependencies from Step 2 (PostgreSQL, SeaweedFS, Mailpit), the backend image and the local Jenkins controller |
+| Jenkins | 2.580.3, inside the local Docker image (`infra/jenkins/`) | running the pipeline locally on <http://localhost:8081> |
 | Git | 2.53.0 | version control |
 
 Everything else (Maven itself, all Java libraries) is downloaded by the Maven Wrapper on
@@ -50,7 +51,8 @@ for jars).
    and the step's guide written here.
 3. **We keep the plan's decisions** (ADRs in [`../adr/`](../adr/README.md)) and write a new
    ADR whenever we change or add a significant decision. ADR 012 records the switch from
-   the plan's Gradle tooling to Maven.
+   the plan's Gradle tooling to Maven, ADR 013 the switch to Jenkins CI/CD, and ADR 014
+   SeaweedFS instead of MinIO for local object storage.
 4. **Every new concept gets a short explanation** in the guide of the step that introduces it.
 
 ---
@@ -61,6 +63,8 @@ Run from `laundry-platform\backend`:
 
 | Command | What it does |
 |---|---|
+| `.\mvnw.cmd spotless:apply` | auto-format Java with Google Java Format |
+| `.\mvnw.cmd -B clean verify` | full local CI gate: Enforcer, Spotless, Error Prone, tests, jar |
 | `.\mvnw.cmd test` | compiles and runs all tests |
 | `.\mvnw.cmd test "-Dtest=ModularityTest"` | runs one test class only |
 | `.\mvnw.cmd spring-boot:run` | starts the app on <http://localhost:8080> (stop with `Ctrl+C`) |
@@ -74,3 +78,16 @@ Run from `laundry-platform\backend`:
 
 Add `-B` (e.g. `.\mvnw.cmd -B test`) for batch mode: plain log lines, no progress-bar
 noise.
+
+## Quick command reference (repository root)
+
+| Command | What it does |
+|---|---|
+| `.\scripts\bootstrap.ps1 -StartInfra` | check prerequisites, create `.env`, start local PostgreSQL/SeaweedFS/Mailpit |
+| `docker compose -f infra/compose.yaml ps` | show health of local dependencies |
+| `docker compose -f infra/jenkins/compose.yaml up -d --build` | start the local Jenkins controller on <http://localhost:8081> |
+| `docker build -t laundry-backend:local -f backend/Dockerfile backend` | build the backend image by hand |
+| `docker run --rm -p 127.0.0.1:18080:8080 laundry-backend:local` | run the image on port 18080 |
+
+See [02-developer-workflow.md](02-developer-workflow.md) for what each command means and
+how the Jenkins pipeline uses them.

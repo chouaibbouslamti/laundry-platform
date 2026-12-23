@@ -35,10 +35,13 @@ no longer publishes official container images. See
 
 ### `jenkins/` — local Jenkins controller for learning
 
-- `Dockerfile`: `jenkins/jenkins:lts-jdk25` + Git + Docker CLI + pinned plugins.
+- `Dockerfile`: `jenkins/jenkins:lts-jdk25` + Git + Docker CLI + buildx plugin +
+  pinned plugins.
 - `plugins.txt`: plugins installed at image build time.
 - `compose.yaml`: starts Jenkins at <http://localhost:8081> with a persistent
   `jenkins-home` volume and the host Docker socket.
+- `job.xml`: optional template for creating the `laundry-platform` Pipeline job through
+  the Jenkins REST API; the same values can be entered in the "New Item" form.
 
 **Local demonstration only** — security is off and the container runs as root to use the
 Docker socket. Do not expose it to the network. See

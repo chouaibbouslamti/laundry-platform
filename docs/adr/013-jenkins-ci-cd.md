@@ -31,9 +31,11 @@ image stage.
      `--release 25`, `-Xlint:all -Werror` and Error Prone, then Surefire tests and the
      executable jar.
   5. **Archive artifact** — keep and fingerprint the jar in the Jenkins build.
-  6. **Container image** — `docker build` the multi-stage `backend/Dockerfile`.
+  6. **Container image** — `docker build` the runtime `backend/Dockerfile` from the jar
+     produced and tested in the previous stages.
   7. **Image smoke test** — run the built image and check `/actuator/health` for
-     `status: UP`.
+     `status: UP` from inside the container with `bash`'s `/dev/tcp` (no helper image
+     pull).
   8. **Post actions** — publish Surefire XML in Jenkins' test report and show a success or
      failure message.
 - GitHub is still the source of truth. Jenkins jobs point at the GitHub repository; a
@@ -70,3 +72,6 @@ image stage.
   acceptable only for the local learning container; not safe for shared use.
 - **Building the image with a hand-written `docker build` in a shell script only:**
   bypasses Jenkins stage visibility and artifact/report publishing.
+- **Compiling the backend again inside a multi-stage Dockerfile:** duplicates Maven's
+  dependency resolution and compilation in a fresh container cache, and makes the image
+  from source that CI did not necessarily test. The tested jar is packaged directly.

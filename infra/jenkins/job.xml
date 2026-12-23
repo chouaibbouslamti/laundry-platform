@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Jenkins job configuration for the local learning setup (no security, CSRF crumb
+  required). Create once against a fresh Jenkins instance:
+
+    1. Get a CSRF crumb from http://localhost:8081/crumbIssuer/api/json and keep
+       the session cookie/crumb in the same curl session.
+    2. POST this file to:
+       http://localhost:8081/createItem?name=laundry-platform
+       with content type application/xml and the crumb header.
+
+  Or simply create the Pipeline job in the web UI using the same values:
+  Pipeline script from SCM -> Git -> the URL below -> branch */main -> Jenkinsfile.
+-->
+<flow-definition plugin="workflow-job">
+  <actions/>
+  <description>Laundry Platform CI/CD: Jenkinsfile from GitHub main</description>
+  <keepDependencies>false</keepDependencies>
+  <properties>
+    <org.jenkinsci.plugins.workflow.job.properties.DisableConcurrentBuildsJobProperty/>
+  </properties>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsScmFlowDefinition" plugin="workflow-cps">
+    <scriptPath>Jenkinsfile</scriptPath>
+    <lightweight>false</lightweight>
+    <scm class="hudson.plugins.git.GitSCM" plugin="git">
+      <configVersion>2</configVersion>
+      <userRemoteConfigs>
+        <hudson.plugins.git.UserRemoteConfig>
+          <url>https://github.com/chouaibbouslamti/laundry-platform.git</url>
+        </hudson.plugins.git.UserRemoteConfig>
+      </userRemoteConfigs>
+      <branches>
+        <hudson.plugins.git.BranchSpec>
+          <name>*/main</name>
+        </hudson.plugins.git.BranchSpec>
+      </branches>
+      <doGenerateSubmoduleConfigurations>false</doGenerateSubmoduleConfigurations>
+      <extensions/>
+    </scm>
+  </definition>
+  <triggers/>
+  <disabled>false</disabled>
+</flow-definition>

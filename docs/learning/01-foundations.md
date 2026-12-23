@@ -787,9 +787,14 @@ stale test result can hide a problem.
 
 ## 9. What comes next
 
-**Step 2 — developer workflow (Phase 0, item 2):** formatting, the CI pipeline on GitHub
-Actions (the same `.\mvnw.cmd` command locally and in CI), a bootstrap script that checks
-prerequisites and starts what is needed, and a Dockerfile for the backend jar.
+**Step 2 — [developer workflow](02-developer-workflow.md) (Phase 0, items 2 and 3):**
+Maven quality gates (Spotless formatting, Error Prone, `-Werror`, Enforcer), a non-root
+runtime `Dockerfile` that packages the tested backend jar, the local Compose stack
+(PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), bootstrap scripts and a Jenkins
+Declarative Pipeline running the same
+`./mvnw -B clean verify` gate, building the image and smoke-testing it. Jenkins replaced
+the plan's GitHub Actions default (ADR 013), and SeaweedFS replaced MinIO because official
+MinIO images are no longer published (ADR 014).
 
 Then **Step 3** writes the canonical state catalogue and the pure state machines in Java
 with property-based tests — you will meet `jqwik`, invariants and why state machines are
