@@ -32,3 +32,5 @@ Thumbs.db
 # --- Local runtime data ------------------------------------------------------
 /data/
 /tmp/
+.jqwik-database
+backend/.jqwik-database

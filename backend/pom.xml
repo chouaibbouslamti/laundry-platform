@@ -31,6 +31,7 @@
         <spotless.version>3.12.0</spotless.version>
         <error-prone.version>2.54.0</error-prone.version>
         <maven-enforcer.version>3.7.0</maven-enforcer.version>
+        <jqwik.version>1.10.2</jqwik.version>
 
         <!-- Build output goes to Maven's standard target/ by default. On a machine where
              the repository lives in a synced folder (OneDrive on Windows) and delete
@@ -84,6 +85,14 @@
         <dependency>
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Property-based tests (Step 3): random command sequences try to break
+             the pure state machines. JUnit 5 runs the examples, jqwik the properties. -->
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <version>${jqwik.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
@@ -175,6 +184,9 @@
                 <configuration>
                     <systemPropertyVariables>
                         <laundry.modulithDocsDir>${project.build.directory}/spring-modulith-docs</laundry.modulithDocsDir>
+                        <!-- jqwik records failing seeds in a small database next to the
+                             project unless told otherwise. Keep it inside the build directory. -->
+                        <jqwik.database>${project.build.directory}/.jqwik-database</jqwik.database>
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
