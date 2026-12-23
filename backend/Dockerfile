@@ -1,34 +1,27 @@
 # syntax=docker/dockerfile:1
 
-# --- Build stage: compile and package with the pinned Maven Wrapper ----------
-FROM eclipse-temurin:25-jdk AS build
+# Runtime image for the executable jar built and tested by Maven.
+#
+# Build the jar first (locally `.\mvnw.cmd -B clean verify`, in Jenkins the
+# `clean verify` stage), then build the image from the backend/ directory:
+#
+#   docker build -t laundry-backend:local -f backend/Dockerfile backend
+#
+# Base image note: this uses the Temurin 25 JDK because that image is already
+# available in the local/offline development environment. On a host with
+# normal registry access `eclipse-temurin:25-jre` is the better runtime base
+# (same JVM, roughly 100 MB smaller, no compiler tools). Switching is a
+# one-line change in the FROM below.
+FROM eclipse-temurin:25-jdk AS runtime
 
-WORKDIR /workspace
-
-# Copy only what the dependency download needs first, so Docker caches it.
-COPY mvnw ./
-COPY .mvn .mvn
-RUN chmod +x mvnw
-
-# Resolve the POM and all dependencies in one cacheable layer.
-COPY pom.xml ./
-RUN ./mvnw -B -q dependency:go-offline
-
-# Now copy the source and build the executable jar. Tests run in Jenkins
-# before this stage; formatting and static checks still run here.
-COPY src ./src
-RUN ./mvnw -B -DskipTests package
-
-# --- Runtime stage: small JRE image, non-root user ---------------------------
-FROM eclipse-temurin:25-jre AS runtime
-
+# The application runs as an unprivileged system user, not root.
 RUN groupadd --system laundry \
     && useradd --system --gid laundry --no-create-home --home-dir /app laundry
 
 WORKDIR /app
 
 # The Spring Boot repackaged jar is executable and contains all dependencies.
-COPY --from=build --chown=laundry:laundry /workspace/target/laundry-backend-*.jar /app/app.jar
+COPY --chown=laundry:laundry target/laundry-backend-*.jar /app/app.jar
 
 USER laundry
 

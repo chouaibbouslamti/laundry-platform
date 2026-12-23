@@ -1,2 +1,4 @@
-# Keep the Docker build context small: build output is produced inside the image.
-target/
+# Only the packaged executable jar is needed by the runtime Dockerfile.
+# Maven classes, test classes and reports stay out of the build context.
+target/*
+!target/laundry-backend-*.jar

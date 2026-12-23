@@ -70,6 +70,8 @@ pipeline {
 
         stage('Container image') {
             steps {
+                // The jar was built and tested in the previous stage; the
+                // Dockerfile packages it into a small non-root runtime image.
                 sh 'docker build -t "laundry-backend:${IMAGE_TAG}" -f backend/Dockerfile backend'
                 sh 'docker image inspect "laundry-backend:${IMAGE_TAG}" --format "built {{.RepoTags}} ({{.Size}} bytes)"'
             }
@@ -77,9 +79,9 @@ pipeline {
 
         stage('Image smoke test') {
             steps {
-                // Start the image on an isolated container network namespace; a
-                // helper container shares it so the check works on any Docker
-                // host (including this Jenkins container using the host socket).
+                // Start the built image and poll its health endpoint from
+                // inside the container with bash's /dev/tcp. This needs no
+                // extra helper image and works on any Docker host.
                 sh '''
                     set -eu
                     name="laundry-smoke-${BUILD_NUMBER}"
@@ -87,11 +89,13 @@ pipeline {
                     docker run -d --name "$name" "laundry-backend:${IMAGE_TAG}" >/dev/null
                     i=0
                     while [ "$i" -lt 30 ]; do
-                        body=$(docker run --rm --network "container:$name" \
-                            curlimages/curl:8.24.0 -fsS \
-                            http://localhost:8080/actuator/health 2>/dev/null || true)
+                        body=$(docker exec "$name" timeout 5 bash -c '
+                            exec 3<>/dev/tcp/127.0.0.1/8080
+                            printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3
+                            cat <&3
+                        ' 2>/dev/null || true)
                         if echo "$body" | grep -q '"status":"UP"'; then
-                            echo "Smoke test passed: $body"
+                            echo "Smoke test passed: $(echo "$body" | tr -d '\r' | tail -n 1)"
                             exit 0
                         fi
                         i=$((i + 1))
