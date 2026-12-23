@@ -21,7 +21,10 @@ pipeline {
 
     environment {
         // Never print ANSI colour codes in Jenkins console output.
-        MAVEN_OPTS = '-Dstyle.color=never'
+        MAVEN_OPTS = "-Dstyle.color=never -Dmaven.repo.local=${env.JENKINS_HOME}/.m2/repository"
+        // Keep Maven Wrapper distributions and artifacts in the persistent
+        // Jenkins home so later builds do not re-download dependencies.
+        MAVEN_USER_HOME = "${env.JENKINS_HOME}/.m2"
         IMAGE_TAG = "build-${env.BUILD_NUMBER}"
     }
 
