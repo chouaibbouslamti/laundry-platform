@@ -2,6 +2,7 @@ package com.laundry.provider.internal.persistence;
 
 import com.laundry.shared.ConcurrentUpdateException;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
@@ -14,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProviderRepository {
 
   private static final String COLUMNS =
-      "id, user_id, business_name, legal_name, description, phone, city, address_line,"
+      "id, user_id, business_name, legal_name, description, phone, city, address_line, location,"
           + " status, is_listable, max_daily_orders, created_at, updated_at, version";
 
   private static final RowMapper<ProviderProfileRecord> ROW_MAPPER =
@@ -44,16 +45,18 @@ public class ProviderRepository {
 
   /** Insert a new provider profile in DRAFT status. */
   @Transactional
-  public ProviderProfileRecord createProfile(String businessName, String legalName, String userId) {
+  public ProviderProfileRecord createProfile(
+      String businessName, String legalName, String city, String userId) {
     // userId is passed as String (UUID string) from the API layer
     return jdbc.sql(
-            "INSERT INTO provider_profiles (user_id, business_name, legal_name, status)"
-                + " VALUES (:userId, :businessName, :legalName, 'DRAFT')"
+            "INSERT INTO provider_profiles (user_id, business_name, legal_name, city, status)"
+                + " VALUES (:userId, :businessName, :legalName, :city, 'DRAFT')"
                 + " RETURNING "
                 + COLUMNS)
         .param("userId", userId)
         .param("businessName", businessName)
         .param("legalName", legalName)
+        .param("city", city)
         .query(ROW_MAPPER)
         .single();
   }
@@ -80,7 +83,7 @@ public class ProviderRepository {
             "SELECT "
                 + COLUMNS
                 + " FROM provider_profiles"
-                + " WHERE status = 'LISTABLE' AND city = :city")
+                + " WHERE is_listable = true AND city = :city")
         .param("city", city)
         .query(ROW_MAPPER)
         .list();
@@ -109,6 +112,20 @@ public class ProviderRepository {
   public void updateStatusDirectly(UUID id, String status) {
     jdbc.sql("UPDATE provider_profiles SET status = :status, updated_at = now() WHERE id = :id")
         .param("status", status)
+        .param("id", id)
+        .update();
+  }
+
+  /**
+   * Sets the {@code is_listable} catalog flag. The database check constraint only allows {@code
+   * is_listable = true} while the profile is {@code VERIFIED}.
+   */
+  @Transactional
+  public void setListableDirectly(UUID id, boolean listable) {
+    jdbc.sql(
+            "UPDATE provider_profiles SET is_listable = :listable, updated_at = now()"
+                + " WHERE id = :id")
+        .param("listable", listable)
         .param("id", id)
         .update();
   }

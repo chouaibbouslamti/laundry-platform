@@ -32,8 +32,9 @@ public class ProviderService {
 
   /** Create a new provider profile in DRAFT status. */
   @Transactional
-  public ProviderProfileRecord createProfile(String businessName, String legalName, UUID userId) {
-    return providers.createProfile(businessName, legalName, userId.toString());
+  public ProviderProfileRecord createProfile(
+      String businessName, String legalName, String city, UUID userId) {
+    return providers.createProfile(businessName, legalName, city, userId.toString());
   }
 
   /** Move profile from DRAFT → PENDING_VERIFICATION. */
@@ -50,7 +51,7 @@ public class ProviderService {
       throw new ForbiddenException(
           "Profile status is " + profile.status() + ", cannot set listable");
     }
-    providers.updateStatusDirectly(profileId, "LISTABLE");
+    providers.setListableDirectly(profileId, true);
   }
 
   /** Retrieve a provider profile. */
@@ -63,6 +64,12 @@ public class ProviderService {
   @Transactional(readOnly = true)
   public List<ProviderProfileRecord> findListableProviders(String city) {
     return providers.findListableProviders(city);
+  }
+
+  /** Remove the provider from the public catalog without changing its verification status. */
+  @Transactional
+  public void clearListable(UUID profileId) {
+    providers.setListableDirectly(profileId, false);
   }
 
   /** Find a specific offering by provider + garment category + service type. */

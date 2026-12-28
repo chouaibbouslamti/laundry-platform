@@ -10,11 +10,8 @@ import java.util.UUID;
  */
 public record NewQuotation(
     UUID requestId,
-    UUID providerId,
     int versionNumber,
     String currency,
     BigDecimal subtotal,
     BigDecimal total,
-    Instant validUntil,
-    String unit,
-    BigDecimal basePrice) {}
+    Instant validUntil) {}

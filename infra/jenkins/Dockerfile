@@ -16,7 +16,7 @@ ARG NODE_VERSION=26.15.1
 USER root
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils \
+    && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils libatomic1 \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_CLI_VERSION}.tgz" \
        | tar -xz -C /usr/local/bin --strip-components=1 docker/docker \
