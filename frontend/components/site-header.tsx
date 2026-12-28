@@ -7,6 +7,7 @@ const navLinks = [
   { href: '/order', label: 'Track Order' },
   { href: '/custody', label: 'Custody' },
   { href: '/provider', label: 'Provider' },
+  { href: '/admin', label: 'Admin' },
 ];
 
 interface SiteHeaderProps {

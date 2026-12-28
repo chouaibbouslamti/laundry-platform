@@ -8,7 +8,7 @@
 // Frontend stages added for Next.js PWA build and smoke test (Phase 2 item 7).
 //
 // The agent must provide JDK 25+, Git, Docker, and Node.js 26+.
-// Local development: ./backend/mvnw, ./frontend/next, ./frontend/npm.
+// Local development: ./backend/mvnw, and in frontend/: npm ci && npm run build.
 
 pipeline {
     agent any
@@ -46,24 +46,21 @@ pipeline {
             steps {
                 sh 'java -version'
                 sh './backend/mvnw -B --version'
-                // Check Node.js availability for frontend builds
-                try {
-                    sh 'node -v'
-                } catch {
-                    echo "Node.js not available; skipping frontend build stages."
-                }
+                // Check Node.js / npm availability for frontend builds
+                sh '''
+                    if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+                        node -v
+                        npm -v
+                    else
+                        echo "Node.js/npm not available; frontend build will be skipped."
+                    fi
+                '''
             }
         }
 
         stage('Format') {
             steps {
                 sh 'cd backend && ./mvnw -B spotless:check'
-                // Also check frontend formatting if available
-                try {
-                    sh 'cd frontend && ./npm run format 2>/dev/null || echo "No frontend format script available"'
-                } catch {
-                    echo "No frontend directory or format script available"
-                }
             }
         }
 
@@ -71,26 +68,31 @@ pipeline {
             steps {
                 // Backend: validate, compile, test, package
                 sh 'cd backend && ./mvnw -B clean verify'
-                // Frontend: build Next.js PWA for smoke test
-                try {
-                    sh 'cd frontend && ./mvnw -B clean package 2>/dev/null || echo "Frontend build skipped - will run npm build instead"'
-                    sh 'cd frontend && npm ci 2>/dev/null && npm run build 2>/dev/null || echo "Frontend npm build skipped - static files not generated in this build"'
-                } catch {
-                    echo "Frontend build stage skipped - Node.js or frontend directory not available"
+            }
+        }
+
+        stage('Frontend build') {
+            steps {
+                script {
+                    def hasNode = sh(
+                        script: 'command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1',
+                        returnStatus: true
+                    ) == 0
+                    if (hasNode) {
+                        // npm ci is deterministic from package-lock.json; npm run build emits frontend/out
+                        sh 'cd frontend && npm ci --no-audit --no-fund && npm run build'
+                    } else {
+                        echo 'Node.js/npm not available on this agent; skipping frontend build.'
+                    }
                 }
             }
-            // Frontend smoke test results are recorded as artifacts below
         }
 
         stage('Archive artifact') {
             steps {
                 archiveArtifacts artifacts: 'backend/target/laundry-backend-*.jar', fingerprint: true
-                // Archive frontend build artifacts if generated
-                try {
-                    archiveArtifacts artifacts: 'frontend/.next/**', fingerprint: true
-                } catch {
-                    echo "No frontend build artifacts to archive"
-                }
+                // Archive the Next.js static export and build output when produced
+                archiveArtifacts artifacts: 'frontend/out/**', allowEmptyArchive: true, fingerprint: true
             }
         }
 
@@ -100,11 +102,14 @@ pipeline {
                 // Dockerfile packages it into a small non-root runtime image.
                 sh 'docker build -t "laundry-backend:${IMAGE_TAG}" -f backend/Dockerfile backend'
                 sh 'docker image inspect "laundry-backend:${IMAGE_TAG}" --format "built {{.RepoTags}} ({{.Size}} bytes)"'
-                // Also build frontend container if Node.js available
-                try {
-                    sh 'docker build -t "laundry-frontend:${FRONTEND_IMAGE_TAG}" -f frontend/Dockerfile frontend 2>/dev/null || echo "Frontend Dockerfile not available; skipping frontend image build"'
-                } catch {
-                    echo "Frontend Docker build skipped"
+                // Build the static frontend runtime image when the export exists.
+                script {
+                    if (fileExists('frontend/out/index.html')) {
+                        sh 'docker build -t "laundry-frontend:${FRONTEND_IMAGE_TAG}" -f frontend/Dockerfile frontend'
+                        sh 'docker image inspect "laundry-frontend:${FRONTEND_IMAGE_TAG}" --format "built {{.RepoTags}} ({{.Size}} bytes)"'
+                    } else {
+                        echo 'Frontend static export not present; skipping frontend image build.'
+                    }
                 }
             }
         }
@@ -169,29 +174,32 @@ pipeline {
                     docker logs "$db" || true
                     exit 1
                 '''
-                // Frontend smoke test: check if static files were generated
-                try {
-                    sh '''
-                        if [ -d "frontend/.next" ]; then
-                            echo "Frontend build present; basic smoke test passed"
-                        else
-                            echo "Frontend build not present; skipping frontend smoke test"
-                        fi
-                    '''
-                } catch {
-                    echo "Frontend smoke test skipped"
+                // Frontend smoke test: verify the static export contains every route + PWA asset
+                script {
+                    if (fileExists('frontend/out/index.html')) {
+                        sh '''
+                            set -eu
+                            for f in index.html admin/index.html providers/index.html providers/1/index.html \
+                                     request/index.html quotations/index.html order/index.html \
+                                     custody/index.html provider/index.html \
+                                     sw.js manifest.webmanifest icon-192.png icon-512.png; do
+                                test -f "frontend/out/$f" || { echo "Missing frontend export artifact: $f"; exit 1; }
+                            done
+                            echo "Frontend static export smoke test passed"
+                        '''
+                    } else {
+                        echo 'Frontend static export not present; skipping frontend smoke test.'
+                    }
                 }
             }
         }
 
         stage('Frontend verification') {
             steps {
-                // Report frontend build status
-                echo "=== Frontend Build Summary ==="
-                echo "Backend: ${env.BACKEND_STATUS:-completed}"
-                echo "Frontend: ${env.FRONTEND_STATUS:-not-run}"
-                echo "Jenkins build total: BUILD_NUMBER=${env.BUILD_NUMBER}"
-                echo "===================================="
+                echo '=== Frontend Build Summary ==='
+                echo 'Routes: /, /admin, /custody, /order, /provider, /providers, /providers/[id], /quotations, /request'
+                echo 'PWA: manifest.webmanifest, icons, sw.js; static export archived from frontend/out/**'
+                echo '==============================='
             }
         }
     }
@@ -202,20 +210,10 @@ pipeline {
             junit testResults: 'backend/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
         }
         success {
-            echo "Pipeline passed: jar archived, image laundry-backend:${env.IMAGE_TAG} built and smoke-tested against PostgreSQL."
-            // Report frontend status
-            if [ -d "frontend/.next" ]; then
-                echo "Frontend build generated successfully at frontend/.next"
-            else
-                echo "Frontend build not generated in this pipeline run"
-            fi
+            echo "Pipeline passed: jar archived, backend image smoke-tested against PostgreSQL, frontend export archived when Node.js is available."
         }
         failure {
-            echo "Pipeline failed; check the failing stage above. Local reproduction: cd backend && ./mvnw -B clean verify"
-            // Report even on failure
-            if [ -d "frontend/.next" ]; then
-                echo "Frontend build was generated despite pipeline failure"
-            fi
+            echo 'Pipeline failed; check the failing stage above. Local reproduction: cd backend && ./mvnw -B clean verify; cd frontend && npm ci && npm run build'
         }
     }
 }

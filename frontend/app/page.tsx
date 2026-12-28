@@ -56,16 +56,18 @@ export default function HomePage() {
       <section className="relative overflow-hidden bg-deep-ink text-white">
         <div className="container mx-auto grid items-center gap-12 px-4 py-16 md:grid-cols-2 md:py-24 lg:py-32">
           <div>
-            <p className="eyebrow mb-5 text-cinematic-amber">Garment care, considered</p>
-            <h1 className="font-display text-5xl font-bold leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl">
+            <p className="eyebrow mb-5 animate-fade-up text-cinematic-amber">
+              Garment care, considered
+            </p>
+            <h1 className="animate-fade-up font-display text-5xl font-bold leading-[1.05] tracking-tight [animation-delay:80ms] sm:text-6xl lg:text-7xl">
               Laundry,
               <span className="block text-cinematic-amber">elevated.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/70">
+            <p className="mt-6 max-w-xl animate-fade-up text-lg leading-relaxed text-white/70 [animation-delay:160ms]">
               A premium garment-care platform connecting customers with verified providers.
               From pickup to return, every step is documented, transparent, and handled with care.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex animate-fade-up flex-col gap-3 [animation-delay:240ms] sm:flex-row">
               <Button href="/providers" size="lg">
                 Find a Provider
               </Button>
@@ -80,7 +82,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative aspect-[4/5] overflow-hidden rounded-lg border border-white/10 shadow-rich">
+          <div className="relative aspect-[4/5] animate-fade-in overflow-hidden rounded-lg border border-white/10 shadow-rich [animation-delay:120ms]">
             <Image
               src="/hero-editorial.svg"
               alt="Folded garments in ivory, sage, and copper tones"
@@ -93,7 +95,7 @@ export default function HomePage() {
       </section>
 
       {/* Services */}
-      <section id="services" className="bg-warm-ivory px-4 py-16 sm:py-24">
+      <section id="services" className="scroll-mt-20 bg-warm-ivory px-4 py-16 sm:py-24">
         <div className="container mx-auto">
           <div className="mb-12 max-w-2xl">
             <p className="eyebrow mb-3">Services</p>
@@ -135,7 +137,7 @@ export default function HomePage() {
       </section>
 
       {/* How it works */}
-      <section id="how-it-works" className="bg-midnight-teal px-4 py-16 text-warm-ivory sm:py-24">
+      <section id="how-it-works" className="scroll-mt-20 bg-midnight-teal px-4 py-16 text-warm-ivory sm:py-24">
         <div className="container mx-auto">
           <div className="mb-12 max-w-2xl">
             <p className="eyebrow mb-3 text-cinematic-amber">How it works</p>

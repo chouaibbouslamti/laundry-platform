@@ -10,14 +10,19 @@ FROM docker/buildx-bin@sha256:65035f720fc63f266620394a62edcde2318b3611ceb50b77af
 FROM jenkins/jenkins:lts-jdk25
 
 ARG DOCKER_CLI_VERSION=29.9.3
+# Node.js from the official Linux x64 distribution; matches the frontend build toolchain.
+ARG NODE_VERSION=26.15.1
 
 USER root
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl git unzip \
+    && apt-get install -y --no-install-recommends ca-certificates curl git unzip xz-utils \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL "https://download.docker.com/linux/static/stable/x86_64/docker-${DOCKER_CLI_VERSION}.tgz" \
-       | tar -xz -C /usr/local/bin --strip-components=1 docker/docker
+       | tar -xz -C /usr/local/bin --strip-components=1 docker/docker \
+    && curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz" \
+       | tar -xJ -C /usr/local --strip-components=1 --no-same-owner \
+    && node -v && npm -v
 
 # Plugin list is resolved and installed at image build time.
 COPY plugins.txt /usr/share/jenkins/ref/plugins.txt

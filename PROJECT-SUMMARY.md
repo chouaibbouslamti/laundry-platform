@@ -86,6 +86,36 @@ Collection → startCustody() → submitRevision() → confirmCustomer/Provider 
 Price gate → Order completion with verifiable custody
 ```
 
+## 🖥️ Frontend Visual Slice (Phase 2)
+
+Next.js 14 PWA in `frontend/` (static export via `output: 'export'`), React 18, Tailwind CSS 3.4,
+Playfair Display + Inter, editorial palette (Deep Ink, Midnight Teal, Warm Ivory, Soft Paper,
+Burnt Copper, Cinematic Amber, Mist Sage, Water Mist).
+
+| Screen | Route | Status |
+|---|---|---|
+| Homepage | `/` | ✅ Hero, services, how it works, trust, CTA |
+| Provider discovery | `/providers/` | ✅ Search, verified filter, responsive cards |
+| Provider details | `/providers/[id]/` | ✅ Static pages for providers 1–3 |
+| Request creation | `/request/` | ✅ Service picker, item count, drag-and-drop photos |
+| Quotations | `/quotations/` | ✅ Compare, accept / decline / reconsider |
+| Order tracking | `/order/` | ✅ Timeline, custody data, inventory, dual confirmation |
+| Custody review | `/custody/` | ✅ Evidence, inventory, dual confirmation + lock |
+| Provider dashboard | `/provider/` | ✅ Requests, quotations, active, completed tabs |
+| Admin console | `/admin/` | ✅ Verification queue, disputes, ledger, audit log |
+
+- **PWA**: manifest, generated PNG + SVG icons, service worker (`public/sw.js`) with offline
+  shell, registered in production only; `trailingSlash: true` for portable static hosting.
+- **Motion**: hero entrance animations, hover/active transitions, drag-over upload state,
+  `prefers-reduced-motion` respected.
+- **Build**: verified with `npm install` + `npm run build` — 14 static pages generated to
+  `frontend/out/`, HTTP smoke-tested with Python static server (all routes 200).
+- **Backend integration**: backend currently exposes no HTTP endpoints (health only), so
+  screens use typed demo data (`lib/providers.ts` and local component state).
+- **CI**: Jenkins has a `Frontend build` stage (`npm ci && npm run build`), archives
+  `frontend/out/**`, smoke-tests exported routes, and builds a static nginx frontend image;
+  Jenkins image now installs Node.js 26.15.1.
+
 ## 📊 Project Metrics
 
 | Metric | Value |
