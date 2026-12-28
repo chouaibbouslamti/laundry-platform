@@ -75,11 +75,31 @@ BookingService.acceptQuotationAndCreateOrder()
    ↳ Transport legs (collection + delivery, PLANNED)
    ↳ Request → CONVERTED
 ↓
-Collection with bag seal → Custody record opens
+Collection begins
+   ↳ Call BookingService.startCustody(orderId, bagSeal, declaredPieces)
+   ↳ Opens custody record with bag seal and piece count
+   ↳ Custody record state: OPEN
 ↓
-Evidence upload → Inventory confirmation
+Inventory revision submitted
+   ↳ Call BookingService.submitRevision(custodyRecordId, submittedBy, priceDiffersFromQuote, totalAmount, currency, items)
+   ↳ Creates revision in OPEN state with item lines (garment ref, category, service type, quantity, unit price)
+   ↳ Revision State Machine: OPEN
 ↓
-Customer + provider confirm revision → Locked
+First party confirms
+   ↳ Call BookingService.confirmCustomerRevision(revisionId, actorId) or
+      BookingService.confirmProviderRevision(revisionId, actorId)
+   ↳ Revision moves to CONFIRMED_BY_CUSTOMER or CONFIRMED_BY_PROVIDER
+   ↳ Only the other party can now confirm
+↓
+Second distinct party confirms → LOCKED
+   ↳ The distinct party's confirmation moves the revision to LOCKED
+   ↳ LOCKED is terminal: no further confirmation or supersede possible
+   ✅ Price gate now unlocked – order can proceed to completion
+↓
+Price gate → Order completion
+   ↳ Order state advances through processing steps
+   ↳ Fulfilment transport legs executed (collection → delivery)
+   ↳ Items returned with return inspection
 ↓
 Price gate → Order completion
 ```
