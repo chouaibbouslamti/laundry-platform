@@ -24,6 +24,7 @@ project: every step is explained in [`docs/learning/`](docs/learning/README.md).
 | 1 | Phase 0 — Foundations | Monorepo skeleton, Maven + Spring Boot 4.2 + Spring Modulith backend, 10 module placeholders with enforced boundaries, Actuator health endpoint, first tests | [01-foundations.md](docs/learning/01-foundations.md) |
 | 2 | Phase 0 — Foundations | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), non-root backend runtime image, bootstrap scripts, Jenkins Pipeline (`Jenkinsfile`) building, testing, archiving and smoke-testing the image | [02-developer-workflow.md](docs/learning/02-developer-workflow.md) |
 | 3 | Phase 1 — Core domain | Canonical state catalogue and five pure Java state machines (request, quotation, order with separate hold/payment/processing step, transport leg, inventory revision with dual confirmation), tested by JUnit 5 examples and jqwik properties over 52,000 random cases (10,000-try command sequences per machine) | [03-state-machines.md](docs/learning/03-state-machines.md) |
+| 4 | Phase 1 — Core domain | Database foundation: PostgreSQL 18 + PostGIS, 9 Flyway migrations with 48 module-prefixed tables and seeded policies, Spring JDBC persistence for booking/fulfilment/custody, database-enforced invariants (`CHECK`s, partial unique index for one `SENT` quotation, append-only history, immutable locked custody revisions), optimistic versions and row locks, 22 Testcontainers integration tests, Jenkins smoke test with a real database | [04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) |
 
 The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/README.md).
 
@@ -71,8 +72,10 @@ Then open <http://localhost:8080/actuator/health>. Expected response:
 
 Stop the app with `Ctrl+C`. The local dependencies started by bootstrap are PostgreSQL 18
 + PostGIS on `127.0.0.1:5433`, SeaweedFS S3 on `127.0.0.1:9000` and Mailpit UI on
-<http://localhost:8025>; the backend is not wired to them until later steps. See
-[`infra/README.md`](infra/README.md) and [Step 2](docs/learning/02-developer-workflow.md).
+<http://localhost:8025>. Since Step 4 the backend connects to PostgreSQL at startup and
+Flyway applies the schema automatically; object storage uploads and email notifications
+are wired in later steps. See [`infra/README.md`](infra/README.md), the
+[data model](docs/data-model.md) and [Step 4](docs/learning/04-database-and-persistence.md).
 
 ### Run the Jenkins pipeline locally
 
@@ -83,9 +86,11 @@ docker compose -f infra/jenkins/compose.yaml up -d --build
 #   branch */main, script path Jenkinsfile (or POST infra/jenkins/job.xml)
 ```
 
-`Jenkinsfile` runs `./mvnw -B clean verify`, archives the jar, publishes JUnit results,
-builds `laundry-backend:build-<n>` and smoke-tests `/actuator/health` inside a container.
-The local Jenkins is a learning/demo instance (security off, root + Docker socket) on
+`Jenkinsfile` runs `./mvnw -B clean verify` (unit, property and Testcontainers
+integration tests), archives the jar, publishes JUnit results, builds
+`laundry-backend:build-<n>` and smoke-tests `/actuator/health` in a container connected
+to an ephemeral PostgreSQL 18 + PostGIS container. The local Jenkins is a
+learning/demo instance (security off, root + Docker socket) on
 `127.0.0.1:8081` only. Step-by-step setup and the stage explanations are in
 [02-developer-workflow.md](docs/learning/02-developer-workflow.md).
 
@@ -105,8 +110,12 @@ The local Jenkins is a learning/demo instance (security off, root + Docker socke
 | [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1 explained: Maven, Spring Boot, Spring Modulith, the module map, tests |
 | [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
 | [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3 explained: state machines, immutable aggregates, JUnit 5, property-based testing with jqwik |
+| [docs/learning/04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) | Step 4 explained: PostgreSQL/PostGIS, Flyway, SQL schema, constraints, partial indexes, triggers, JDBC, transactions, locks, Testcontainers, Jenkins database smoke test |
+| [docs/data-model.md](docs/data-model.md) | Reference for every table, constraint, trigger, index and seeded default policy |
 | [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for request, quotation, order, transport leg and inventory revision |
 | [docs/adr/015-state-catalogue-and-pure-state-machines.md](docs/adr/015-state-catalogue-and-pure-state-machines.md) | Why the catalogue takes these positions (holds as flags, no auto-completion, adopted edges) |
+| [docs/adr/016-sql-first-persistence-and-testcontainers.md](docs/adr/016-sql-first-persistence-and-testcontainers.md) | Why Spring JDBC + `JdbcClient` + Flyway + Testcontainers instead of JPA/Hibernate or an in-memory test database |
+| [docs/adr/017-module-owned-tables-and-database-invariants.md](docs/adr/017-module-owned-tables-and-database-invariants.md) | Why tables are module-prefixed, cross-module references are opaque UUIDs, and invariants live in constraints and triggers |
 | [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
 | [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
 | [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |

@@ -6,8 +6,10 @@
  * fixes its contents. Public contract (added in later steps): {@code lockRevision()} and the {@code
  * InventoryLocked} event.
  *
- * <p>Pure inventory revision and dual-confirmation state machine already lives in {@code
- * internal.domain} and is catalogued in {@code docs/state-catalogue.md}.
+ * <p>Pure inventory revision and dual-confirmation state machine live in {@code internal.domain}
+ * and are catalogued in {@code docs/state-catalogue.md}. Persistence (added in Step 4) lives in
+ * {@code internal.persistence} ({@code CustodyRepository}) and {@code internal.app} ({@code
+ * CustodyService}); the tables and immutability triggers are in migration {@code V006}.
  *
  * <p>May call {@code fulfilment} to advance the order, {@code booking} for the accepted quotation
  * prices, and {@code identity} for the acting user.

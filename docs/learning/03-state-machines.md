@@ -762,7 +762,11 @@ and triggers for locked revisions, state checks), and add integration tests with
 Testcontainers. The pure machines from this step stay exactly as they are; application
 services call them inside transactions and persist the result.
 
+See [Step 4 - database foundation](04-database-and-persistence.md) for how these machines
+are persisted, locked and guarded in PostgreSQL.
+
 Then **Step 5** adds the `Money` value type and the double-entry ledger with its zero-sum
-posting property test. Step 6 adds identity, sessions, roles and security around these
-commands; the web layer will map `IllegalTransitionException` to a stable `409` problem
-response.
+posting property test, writing to the `money_*` tables created in Step 4. Step 6 adds
+identity, sessions, roles and security around these commands; the web layer will map
+`IllegalTransitionException`, `ConcurrentUpdateException` and database constraint errors
+to stable `409` problem responses.

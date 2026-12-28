@@ -2,21 +2,23 @@
 
 Infrastructure as code and local runtime files.
 
-## What exists after Step 2
+## What exists after Step 4
 
-### `compose.yaml` — local development dependencies
+### `compose.yaml` – local development dependencies
 
 Starts three local-only services (ports bound to `127.0.0.1`):
 
 | Service | Image | Host port | Purpose |
 |---|---|---|---|
-| `postgres` | `postgis/postgis:18-3.7` | `5433` (not 5432) | PostgreSQL 18 + PostGIS for Phase 1 |
+| `postgres` | `postgis/postgis:18-3.7` | `5433` (not 5432) | PostgreSQL 18 + PostGIS; the backend connects here and Flyway migrates it at startup (Step 4) |
 | `object-storage` | `chrislusf/seaweedfs:4.59` | `9000` | S3-compatible store for evidence files (ADR 014) |
 | `mailpit` | `axllent/mailpit:v1.35.1` | SMTP `1025`, UI `8025` | catches local email |
 
-The backend is **not wired to these services yet**. PostgreSQL and Flyway arrive in
-Step 4 (Phase 1); uploads and notifications arrive later. Host ports and credentials come
-from `.env` (created from `.env.example`, never committed).
+The backend is **wired to PostgreSQL since Step 4**: `application.yml` defaults to
+`localhost:5433/laundry` with user `laundry` and the local password from `.env`; Flyway
+applies the 9 baseline migrations on every startup. Object-storage uploads and email
+notifications arrive in later steps. Host ports and credentials come from `.env`
+(created from `.env.example`, never committed).
 
 ```powershell
 docker compose -f infra/compose.yaml up -d
@@ -27,7 +29,10 @@ docker compose -f infra/compose.yaml down          # add -v to delete data volum
 
 `postgres` uses host port **5433** by default because a developer machine may already
 have a native PostgreSQL on 5432. On a clean machine that is still a fine local port; the
-application reads it from environment variables when the database is wired.
+application reads it from environment variables (`DB_HOST`, `POSTGRES_PORT`,
+`POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`). From another container on the same
+Docker network the port is `postgres:5432` (used by the Jenkins smoke test). See
+[docs/data-model.md](../docs/data-model.md).
 
 MinIO is why the object store is SeaweedFS: MinIO became source-only in October 2025 and
 no longer publishes official container images. See
@@ -39,9 +44,16 @@ no longer publishes official container images. See
   pinned plugins.
 - `plugins.txt`: plugins installed at image build time.
 - `compose.yaml`: starts Jenkins at <http://localhost:8081> with a persistent
-  `jenkins-home` volume and the host Docker socket.
+  `jenkins-home` volume and the host Docker socket. It also sets
+  `TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal` and adds
+  `host.docker.internal:host-gateway` so Testcontainers started by the build can reach
+  the mapped ports of its containers on the Docker host.
 - `job.xml`: optional template for creating the `laundry-platform` Pipeline job through
   the Jenkins REST API; the same values can be entered in the "New Item" form.
+
+The pipeline's smoke stage starts an ephemeral `postgis/postgis:18-3.7` container and
+the built image on a per-build Docker network, so the packaged application is tested
+against a real database (Flyway + datasource included in `/actuator/health`).
 
 **Local demonstration only** — security is off and the container runs as root to use the
 Docker socket. Do not expose it to the network. See
