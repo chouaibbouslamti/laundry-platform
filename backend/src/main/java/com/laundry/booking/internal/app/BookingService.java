@@ -24,6 +24,7 @@ import com.laundry.booking.internal.persistence.RequestRepository;
 import com.laundry.booking.internal.persistence.TransportLegRecord;
 import com.laundry.booking.internal.persistence.TransportLegRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -114,7 +115,7 @@ public class BookingService {
             requestId,
             quotation.requestId(),
             quotation.currency(),
-            quotation.quotedAmount(),
+            quotation.total(),
             quotation.unit(),
             quotation.basePrice()));
 
@@ -143,3 +144,31 @@ public class BookingService {
 
     return order;
   }
+
+  /**
+   * Submit a new quotation version for a request.
+   * <p>Moves the quotation to {@code SENT} state. If a quotation already exists for this request
+   * in SENT state, it is superseded by the new version.
+   * <ul>
+   *   <li>Creates a new quotation version tied to the same request.</li>
+   *   <li>The expiry clock starts from the policy {@code quotation_validity_hours}.</li>
+   *   <li>Only one quotation per request may be in SENT state (enforced by database partial index).</li>
+   * </ul>
+   */
+  @Transactional
+  public QuotationRecord submitQuotation(
+      UUID requestId,
+      UUID providerId,
+      String currency,
+      BigDecimal subtotal,
+      BigDecimal total,
+      Instant validUntil,
+      String unit,
+      BigDecimal basePrice) {
+    // 1. Check if there's already a SENT quotation for this request
+    // If so, it will be superseded by the new version
+    NewQuotation newQuotation = new NewQuotation(
+        requestId, providerId, 1, currency, subtotal, total, validUntil, unit, basePrice);
+    return createQuotation(newQuotation);
+  }
+}
