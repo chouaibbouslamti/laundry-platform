@@ -18,11 +18,18 @@ npm.cmd run dev            # http://localhost:3000
 # production static export (emits frontend/out)
 npm.cmd run build          # next build -> out/
 
-# preview the static export
-npx.cmd serve out          # or: python -m http.server 4173 --directory out
+# preview the static export (zero-dependency Node server, serves out/)
+npm.cmd run start          # http://localhost:3000 (or: node scripts/serve.mjs 4173)
+
+# lint
+npm.cmd run lint
 ```
 
 From CMD: `cmd /c "npm run dev"` or `cmd /c "npm run build"`.
+
+`npm run start` / `npm run preview` run `scripts/serve.mjs`, a small static file server that
+mirrors the export layout (`trailingSlash: true`, `404.html` fallback). The production container
+(`Dockerfile` + `nginx.conf`) serves the same `out/` directory with nginx.
 
 ## Routes
 
@@ -54,7 +61,7 @@ From CMD: `cmd /c "npm run dev"` or `cmd /c "npm run build"`.
   radii, shadows, keyframes) and `app/globals.css` (font import, base layer, `.input-base`,
   `.eyebrow`, reduced-motion overrides).
 - UI primitives: `components/ui/button.tsx` (primary/outline/ghost, `href` renders a `Link`),
-  `card.tsx`, `input.tsx`, `avatar.tsx`; `components/site-header.tsx` for navigation.
+  `card.tsx`, `input.tsx`; `components/site-header.tsx` for navigation.
 - Typography: Playfair Display for display headings, Inter for UI/body.
 - Imagery: editorial SVG art in `public/` (`hero-editorial.svg`, `placeholder-provider-*.svg`).
 - Motion: hero fade-up/fade-in entrance animations, hover/active transitions on buttons and
@@ -73,6 +80,7 @@ state. When the backend HTTP API lands, replace the demo data with fetch calls a
 | Script | Purpose |
 |---|---|
 | `npm run dev` | Next dev server |
-| `npm run build` | Production static export into `out/` |
-| `npm run lint` | Next lint (requires ESLint config) |
+| `npm run build` | Production static export into `out/` (runs type-checking and ESLint; `output: 'export'` forbids `next start`) |
+| `npm run start` / `npm run preview` | Serve the built `out/` directory locally via `scripts/serve.mjs` |
+| `npm run lint` | ESLint via `next lint` (`next/core-web-vitals`) |
 | `node scripts/generate-icons.mjs` | Regenerate PWA PNG icons from icon geometry |
