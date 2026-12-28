@@ -111,6 +111,15 @@ Price gate → Order completion
 - **`RequestStateMachine`** – SUBMITTED → ACCEPTED → CONVERTED (after quotation acceptance), with CANCEL_REQUEST and EXPIRE_REQUEST
 - **`RevisionStateMachine`** – OPEN → CONFIRMED_BY_CUSTOMER/CONFIRMED_BY_PROVIDER → LOCKED (dual confirmation)
 
+## Evidence upload (Item 5)
+
+The `custody_evidence` table stores immutable evidence metadata per custody record (and optionally per revision). Evidence is append-only – `UPDATE` and `DELETE` are rejected by the `shared_reject_append_only_mutation()` trigger.
+
+- **`EvidenceRecord`** – `id`, `custody_record_id`, `revision_id` (nullable), `kind` (`INTAKE_PHOTO`, `RETURN_PHOTO`, `DISCREPANCY_PHOTO`, `DOCUMENT`, `OTHER`), `storage_key` (object‑store path), `content_type`, `byte_size`, `sha_256`, `capture_time`
+- **Upload flow**: call `BookingService.uploadEvidence(custodyRecordId, kind, storageKey, contentType, byteSize, sha256, revisionId, captureTime)` → inserts into `custody_evidence` with append‑only guard
+- **Discrepancy handling**: `DISCREPANCY_PHOTO` kind flags items that don’t match the inventory; recorded in the revision state machine for later resolution
+- **Linkage**: evidence may be attached to a custody record (global) or to a specific revision (per‑revision findings)
+
 ## Relevant files
 
 - `ProviderProfileRecord` / `ProviderRepository` – provider profile persistence
@@ -119,5 +128,9 @@ Price gate → Order completion
 - `QuotationStateMachine` – pure state machine for quotation versions
 - `BookingService.acceptQuotationAndCreateOrder()` – the quotation→order bridge
 - `BookingService.submitQuotation()` – submit a new quotation version
+- `BookingService.uploadEvidence()` – upload evidence metadata (Item 5)
+- `BookingService.startCustody()` – open custody record at collection (Item 4)
+- `BookingService.submitRevision()` – submit inventory revision (Item 4)
+- `BookingService.confirmCustomerRevision()` / `confirmProviderRevision()` – dual confirmation (Item 4, 6)
 - `RequestStateMachine` – request state transitions including CONVERT
 - `RevisionStateMachine` – dual confirmation for inventory revisions
