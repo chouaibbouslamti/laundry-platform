@@ -116,8 +116,8 @@ pipeline {
 
         stage('Image smoke test') {
             steps {
-                // Backend smoke test (existing)
-                sh ''''
+                // Backend smoke test against a real PostgreSQL container
+                sh '''
                     set -eu
                     suffix="${BUILD_NUMBER}"
                     network="laundry-smoke-net-${suffix}"
