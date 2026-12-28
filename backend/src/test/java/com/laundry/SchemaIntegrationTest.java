@@ -179,7 +179,7 @@ class SchemaIntegrationTest extends PostgresTestSupport {
     int failed =
         querySingle(
             "SELECT count(*)::int FROM flyway_schema_history WHERE NOT success", Integer.class);
-    assertThat(applied).isEqualTo(10);
+    assertThat(applied).isEqualTo(11);
     assertThat(failed).isZero();
   }
 

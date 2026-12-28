@@ -70,11 +70,22 @@
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-core</artifactId>
         </dependency>
+        <!-- Durable event publication registry backed by the event_publication
+             table (Step 6). Failed listeners are retried after restart. -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-starter-jdbc</artifactId>
+        </dependency>
         <!-- Persistence (Step 4): Spring JDBC + HikariCP connection pool, transactions
              and the JdbcClient used by the module repositories (see ADR 016). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <!-- Security (Step 6): OTP login, opaque server-side session cookie and CSRF. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
         <!-- Flyway runs versioned SQL migrations from db/migration at startup. -->
         <dependency>
