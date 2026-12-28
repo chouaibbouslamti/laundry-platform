@@ -1,24 +1,30 @@
 # Data model
 
-This is the reference for the PostgreSQL 18 + PostGIS schema created in Step 4. The
-migrations under `backend/src/main/resources/db/migration/` are the executable source of
-truth; this document explains **why** the tables look the way they do. The decisions
-behind it are recorded in [ADR 016](adr/016-sql-first-persistence-and-testcontainers.md)
-and [ADR 017](adr/017-module-owned-tables-and-database-invariants.md).
+This is the reference for the PostgreSQL 18 + PostGIS schema created in Step 4 and
+extended in Step 5. The migrations under `backend/src/main/resources/db/migration/` are
+the executable source of truth; this document explains **why** the tables look the way
+they do. The decisions behind it are recorded in
+[ADR 016](adr/016-sql-first-persistence-and-testcontainers.md),
+[ADR 017](adr/017-module-owned-tables-and-database-invariants.md) and
+[ADR 018](adr/018-exact-money-and-double-entry-ledger.md).
 
-> Status after Step 4: all baseline tables for every module exist and are created by
-> Flyway at application startup. Persistence adapters and integration tests exist for the
-> aggregates already modelled as pure state machines in Step 3 (booking requests,
-> quotations, orders, transport legs, custody records and inventory revisions). The other
-> tables are ready for the later steps that will write to them.
+> Status after Step 5: all baseline tables for every module exist and are created by
+> Flyway at application startup (10 migrations; `V010` adds money integrity guards, not
+> tables). Persistence adapters and integration tests exist for the aggregates already
+> modelled as pure state machines in Step 3 (booking requests, quotations, orders,
+> transport legs, custody records and inventory revisions) and for the Step 5 money
+> flow: commission snapshots are written when an order is created, cash payments are
+> recorded once per order, and positive commissions are posted to the double-entry
+> ledger. The other tables are ready for the later steps that will write to them.
 
 ---
 
 ## 1. Principles
 
 1. **One database, one Flyway stream.** The modular monolith deploys as one process and
-   owns one schema (`public`). Migrations are numbered `V001` … `V009`, one file per
-   module (plus `V001` for extensions and shared tables).
+   owns one schema (`public`). The baseline migrations are numbered `V001` … `V009`
+   (`V001` covers extensions and shared tables; later numbers cover one module or a
+   closely related pair), and `V010` adds the Step 5 money integrity guards.
 2. **Module-owned tables.** Every table starts with the prefix of the module that owns
    it: `shared_`, `identity_`, `provider_`, `booking_`, `fulfilment_`, `custody_`,
    `money_`, `resolution_`, `notification_`, `audit_`. A module never reads another
@@ -61,10 +67,11 @@ and [ADR 017](adr/017-module-owned-tables-and-database-invariants.md).
 | `V007__money.sql` | money | `money_commission_policies`, `money_order_commission_snapshots`, `money_payments`, `money_refunds`, `money_ledger_accounts`, `money_ledger_entries`, `money_earnings` |
 | `V008__resolution.sql` | resolution | `resolution_disputes`, `resolution_dispute_events`, `resolution_compensations`, `resolution_reviews` |
 | `V009__notification_and_audit.sql` | notification, audit | `notification_messages`, `notification_chat_threads`, `notification_chat_messages`, `audit_events` |
+| `V010__money_integrity_guards.sql` | money | no new tables: append-only trigger on `money_order_commission_snapshots`, deferred balancing constraint trigger on `money_ledger_entries`, partial index `money_ledger_entries_order_idx` |
 
-That is **48 module tables**. PostgreSQL also contains `spatial_ref_sys` (created by
-PostGIS) and `flyway_schema_history` (created by Flyway), for 50 base tables on a fresh
-database.
+Those 10 migrations create **48 module tables**. PostgreSQL also contains
+`spatial_ref_sys` (created by PostGIS) and `flyway_schema_history` (created by Flyway),
+for 50 base tables on a fresh database.
 
 ### 2.1 Shared (`V001`)
 
@@ -187,15 +194,21 @@ database.
   result (`PASSED`, `FINDINGS`, `FAILED`) and per-garment findings (`missing` flag,
   condition, note).
 
-### 2.7 Money (`V007`)
+### 2.7 Money (`V007`, guards in `V010`)
 
 - `money_commission_policies` – versioned commission rate (`numeric(5,4)` between 0 and
-  1). Version 1 is seeded with `0.1000` (10 %).
-- `money_order_commission_snapshots` – the commission policy and amounts copied onto an
-  order when it is created, so a later rate change never changes old orders.
+  1). Version 1 is seeded with `0.1000` (10 %). Step 5 reads the current version when an
+  order is created; a rate change is a new row, never an edit.
+- `money_order_commission_snapshots` – the commission policy version, rate, base amount,
+  rounded commission and currency copied onto an order when it is created, so a later
+  rate change never changes old orders. Step 5 writes this row in the same transaction as
+  the order (`OrderCreated` → `ApplyCommission`). `V010` adds the
+  `money_order_commission_snapshots_append_only` trigger, so `UPDATE` and `DELETE` are
+  rejected even for the table owner.
 - `money_payments` – one payment row per order (`order_id` unique): method (`CASH`,
   `CARD`, `ONLINE`), status (`PENDING`, `RECORDED`, `DISPUTED`, `REFUNDED`), positive
-  amount, currency, recorder, external reference.
+  amount, currency, recorder, external reference. Step 5 writes a single `CASH` /
+  `RECORDED` row per order together with the order's move to `PAID`.
 - `money_refunds` – refund request linked to a payment, amount, reason, status
   (`REQUESTED`, `APPROVED`, `SENT`, `COMPLETED`, `REJECTED`, `FAILED`), optional outbox
   message id.
@@ -206,10 +219,16 @@ database.
   earnings.
 - `money_ledger_entries` – append-only journal lines grouped by `posting_id`: account,
   direction (`DEBIT`/`CREDIT`), positive amount, currency, optional order and description.
-  Triggers reject `UPDATE` and `DELETE`. The `Money` value type, posting service and the
-  zero-sum property test arrive in Step 5.
+  Triggers reject `UPDATE` and `DELETE` (Step 4). `V010` adds the deferred constraint
+  trigger `money_ledger_entries_balanced`, which checks at `COMMIT` that each
+  `posting_id` uses exactly one currency and that debit total equals credit total
+  (SQLSTATE `23514` otherwise), plus the partial index `money_ledger_entries_order_idx`
+  on `order_id WHERE order_id IS NOT NULL`. Step 5's posting service appends balanced
+  postings; a positive cash commission is DEBIT `provider_receivable` / CREDIT
+  `platform_revenue`. The zero-sum property test proves the pure Java rule.
 - `money_earnings` – provider earnings rows (`PENDING`, `AVAILABLE`, `PAID_OUT`) with
-  availability time.
+  availability time. Unused for cash orders in Step 5: the provider already holds the
+  cash minus commission, so nothing is owed to the provider by the platform.
 
 ### 2.8 Resolution (`V008`)
 
@@ -257,15 +276,21 @@ database.
 | One default address per user | partial unique index | `identity_addresses_one_default_per_user` |
 | One active dispute per order | partial unique index | `resolution_disputes_one_active_per_order` |
 | One pending outbox scan target | partial index | `shared_outbox_messages_pending_idx` |
+| One payment per order | unique constraint | `money_payments_order_id_key` |
+| One commission snapshot per order | unique constraint | `money_order_commission_snapshots_order_id_key` |
 | Locked revision immutable; children immutable | `BEFORE ... FOR EACH ROW` triggers | `custody_revisions_guard`, `custody_revision_items_guard`, `custody_confirmations_child_guard` |
 | Revision cannot be created `LOCKED` or locked without two distinct confirmations | trigger | `custody_guard_revision_write()` |
-| Confirmations, evidence, ledger lines, dispute events, audit events are append-only | trigger | `shared_reject_append_only_mutation()` |
+| Every ledger posting uses one currency and sums to zero | deferred constraint trigger checked at `COMMIT` | `money_ledger_entries_balanced` calling `money_ledger_assert_posting_balanced()` (`V010`) |
+| Confirmations, evidence, commission snapshots, ledger lines, dispute events, audit events are append-only | `BEFORE UPDATE OR DELETE` trigger | `shared_reject_append_only_mutation()` |
 | Optimistic concurrency | `version` column, `UPDATE ... WHERE id = ? AND version = ?` | repositories |
 | Lost-row safety during concurrent updates | `SELECT ... FOR UPDATE` inside `@Transactional` services | application services |
 
 SQLSTATE codes used by the guards: `23514` (`check_violation`, also raised explicitly by
 the trigger functions), `23505` (`unique_violation`), `23503` (`foreign_key_violation`).
 Spring's JDBC exception translator turns these into `DataIntegrityViolationException`.
+The ledger balance trigger is deferred because the lines of one posting are inserted one
+statement at a time and only form a complete posting by the time the transaction commits;
+an ordinary row trigger would reject the first line before its counterpart exists.
 
 ---
 
@@ -285,7 +310,10 @@ Spring's JDBC exception translator turns these into `DataIntegrityViolationExcep
 | `provider_service_types` | 4 rows | Wash & fold, wash & iron, dry clean, ironing only (FR/AR) |
 
 Changing a policy means inserting a new version row and selecting the highest
-`effective_from` (or a new explicit version), never editing an old row.
+`effective_from` (or a new explicit version), never editing an old row. Since Step 5,
+every order stores the commission rate and policy version current at creation and gets an
+immutable `money_order_commission_snapshots` row in the same transaction; a later policy
+version applies only to orders created after it.
 
 ---
 
@@ -295,16 +323,25 @@ Changing a policy means inserting a new version row and selecting the highest
   role is a superuser; triggers enforce immutability even for the owner. Separating a
   migration role from a restricted application role and enabling RLS (ADR 010) is a
   later hardening step.
-- **Posting service for the ledger.** The accounts, entries table and append-only
-  trigger exist; the Java `Money` value type and double-entry posting logic are Step 5.
+- **Online payments, refunds, provider earnings and payouts.** Step 5's cash flow books
+  only the provider's commission debt (`provider_receivable` → `platform_revenue`).
+  `money_refunds` and `money_earnings` remain unused, and the plan's `holdPayout()`
+  contract is deferred until online payments put the platform in the cash path.
+- **Reconciliation job and account-balance reporting.** `MoneyApi.reconciliationMismatches()`
+  is a read-only canary; a scheduled job with alerting and views for balances/statements
+  arrive with operations work.
+- **Admin workflow for commission policies and HTTP endpoints.** Step 5 reads the current
+  policy and tests insert new versions directly; publishing a policy and exposing money
+  use cases over HTTP are later slices.
 - **Outbox worker / event publication registry.** Tables and indexes exist; the worker,
   notification sending and Spring Modulith event publication integration arrive with
-  identity/audit in Step 6.
+  identity/audit in Step 6. Step 5's `OrderCreated` listener is deliberately synchronous
+  and shares the order-creation transaction.
 - **Retention/partitioning** of audit and evidence metadata: planned for the retention
   rules in the plan's storage section.
-- **Cross-module data access.** Each module will get its own repositories only when its
-  use cases need them; Step 4 covers the aggregates already backed by pure state
-  machines.
+- **Cross-module data access.** Each module gets its own repositories when its use cases
+  need them; Steps 4–5 cover the aggregates backed by pure state machines plus the
+  order-to-cash money path.
 - **Transaction isolation tuning.** The default `READ COMMITTED` plus explicit
   `SELECT ... FOR UPDATE` row locks is sufficient for the guards required now; deadlock
   retries will be added when multi-row workflows appear.
@@ -327,7 +364,7 @@ docker exec laundry-platform-postgres-1 psql -U laundry -d laundry `
 docker exec laundry-platform-postgres-1 psql -U laundry -d laundry `
   -c "SELECT postgis_lib_version()"
 
-# trigger functions protecting custody, append-only history and audit rows
+# triggers protecting custody, append-only history, ledger balance and audit rows
 docker exec laundry-platform-postgres-1 psql -U laundry -d laundry `
   -c "SELECT tgname FROM pg_trigger WHERE NOT tgisinternal ORDER BY tgname"
 ```

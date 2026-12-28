@@ -25,6 +25,7 @@ project: every step is explained in [`docs/learning/`](docs/learning/README.md).
 | 2 | Phase 0 — Foundations | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), non-root backend runtime image, bootstrap scripts, Jenkins Pipeline (`Jenkinsfile`) building, testing, archiving and smoke-testing the image | [02-developer-workflow.md](docs/learning/02-developer-workflow.md) |
 | 3 | Phase 1 — Core domain | Canonical state catalogue and five pure Java state machines (request, quotation, order with separate hold/payment/processing step, transport leg, inventory revision with dual confirmation), tested by JUnit 5 examples and jqwik properties over 52,000 random cases (10,000-try command sequences per machine) | [03-state-machines.md](docs/learning/03-state-machines.md) |
 | 4 | Phase 1 — Core domain | Database foundation: PostgreSQL 18 + PostGIS, 9 Flyway migrations with 48 module-prefixed tables and seeded policies, Spring JDBC persistence for booking/fulfilment/custody, database-enforced invariants (`CHECK`s, partial unique index for one `SENT` quotation, append-only history, immutable locked custody revisions), optimistic versions and row locks, 22 Testcontainers integration tests, Jenkins smoke test with a real database | [04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) |
+| 5 | Phase 1 — Core domain | Exact money and the ledger: `Money`/`CurrencyCode` value types (BigDecimal, scale 2, no mixed-currency arithmetic), versioned commission policy with immutable per-order snapshots taken in the order-creation transaction via `OrderCreated`, cash-first double-entry posting (DEBIT `provider_receivable` / CREDIT `platform_revenue`), deferred PostgreSQL trigger enforcing one currency and zero sum at commit (`V010`), reconciliation canary, jqwik properties over 29,500 new cases proving accepted postings balance exactly, 45 new tests (118 total), Jenkins build #9 | [05-money-and-ledger.md](docs/learning/05-money-and-ledger.md) |
 
 The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/README.md).
 
@@ -73,9 +74,11 @@ Then open <http://localhost:8080/actuator/health>. Expected response:
 Stop the app with `Ctrl+C`. The local dependencies started by bootstrap are PostgreSQL 18
 + PostGIS on `127.0.0.1:5433`, SeaweedFS S3 on `127.0.0.1:9000` and Mailpit UI on
 <http://localhost:8025>. Since Step 4 the backend connects to PostgreSQL at startup and
-Flyway applies the schema automatically; object storage uploads and email notifications
-are wired in later steps. See [`infra/README.md`](infra/README.md), the
-[data model](docs/data-model.md) and [Step 4](docs/learning/04-database-and-persistence.md).
+Flyway applies the schema automatically; Step 5 adds the exact money types, commission
+snapshots and the double-entry ledger (no HTTP endpoints yet). Object storage uploads and
+email notifications are wired in later steps. See [`infra/README.md`](infra/README.md),
+the [data model](docs/data-model.md), [Step 4](docs/learning/04-database-and-persistence.md)
+and [Step 5](docs/learning/05-money-and-ledger.md).
 
 ### Run the Jenkins pipeline locally
 
@@ -111,11 +114,13 @@ learning/demo instance (security off, root + Docker socket) on
 | [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
 | [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3 explained: state machines, immutable aggregates, JUnit 5, property-based testing with jqwik |
 | [docs/learning/04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) | Step 4 explained: PostgreSQL/PostGIS, Flyway, SQL schema, constraints, partial indexes, triggers, JDBC, transactions, locks, Testcontainers, Jenkins database smoke test |
+| [docs/learning/05-money-and-ledger.md](docs/learning/05-money-and-ledger.md) | Step 5 explained: BigDecimal money value objects, double-entry bookkeeping, cash-first commission receivable, versioned policy and immutable snapshots, same-transaction Spring events, deferred constraint trigger, jqwik zero-sum property tests |
 | [docs/data-model.md](docs/data-model.md) | Reference for every table, constraint, trigger, index and seeded default policy |
 | [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for request, quotation, order, transport leg and inventory revision |
 | [docs/adr/015-state-catalogue-and-pure-state-machines.md](docs/adr/015-state-catalogue-and-pure-state-machines.md) | Why the catalogue takes these positions (holds as flags, no auto-completion, adopted edges) |
 | [docs/adr/016-sql-first-persistence-and-testcontainers.md](docs/adr/016-sql-first-persistence-and-testcontainers.md) | Why Spring JDBC + `JdbcClient` + Flyway + Testcontainers instead of JPA/Hibernate or an in-memory test database |
 | [docs/adr/017-module-owned-tables-and-database-invariants.md](docs/adr/017-module-owned-tables-and-database-invariants.md) | Why tables are module-prefixed, cross-module references are opaque UUIDs, and invariants live in constraints and triggers |
+| [docs/adr/018-exact-money-and-double-entry-ledger.md](docs/adr/018-exact-money-and-double-entry-ledger.md) | Why money is a `BigDecimal` value object, commission terms are snapshotted at order creation, cash-first books a receivable not earnings, and the ledger balance rule lives in Java and a deferred database trigger |
 | [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
 | [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
 | [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |
