@@ -1,36 +1,31 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 
 interface AvatarProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   className?: string;
   size?: 'sm' | 'md' | 'lg';
 }
 
-export const Avatar = React.forwardRef<
-  HTMLImageElement,
-  AvatarProps
->((props, ref) => {
-  const { src, srcSet, sizes, className, size = 'md', ...rest } = props;
-  const sizesMap = {
-    sm: 'w-8 h-8',
-    md: 'w-10 h-10',
-    lg: 'w-14 h-14',
-  };
+export const Avatar = React.forwardRef<HTMLImageElement, AvatarProps>(
+  ({ src, srcSet, sizes, className, size = 'md', alt = '', ...rest }, ref) => {
+    const sizesMap = {
+      sm: 'h-8 w-8',
+      md: 'h-10 w-10',
+      lg: 'h-14 w-14',
+    };
 
-  return (
-    <img
-      ref={ref}
-      src={src}
-      srcSet={srcSet}
-      sizes={sizes}
-      className={cn(
-        'rounded-full overflow-hidden',
-        'flex shrink-0',
-        sizesMap[size],
-        className
-      )}
-      {...rest}
-    />
-  );
-});
+    return (
+      <img
+        ref={ref}
+        src={src}
+        srcSet={srcSet}
+        sizes={sizes}
+        alt={alt}
+        className={cn('flex shrink-0 overflow-hidden rounded-full object-cover', sizesMap[size], className)}
+        {...rest}
+      />
+    );
+  }
+);
 
 Avatar.displayName = 'Avatar';

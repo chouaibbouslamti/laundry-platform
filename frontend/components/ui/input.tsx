@@ -1,35 +1,33 @@
+import React from 'react';
 import { cn } from '@/lib/utils';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  type?: 'text' | 'email' | 'password' | 'number';
+export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   variant?: 'default' | 'outline';
-  size?: 'sm' | 'md' | 'lg';
+  inputSize?: 'sm' | 'md' | 'lg';
 }
 
-export const Input = React.forwardRef<HTMLInputElement, InputProps>((props, ref) => {
-  const { type = 'text', variant = 'default', size = 'md', className, ...rest } = props;
-  const sizes = {
-    sm: 'h-8 rounded-md border border-border p-2 text-sm',
-    md: 'h-10 rounded-md border border-border p-3 text-base',
-    lg: 'h-12 rounded-md border border-border p-4 text-base',
-  };
-  const baseClasses = 'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cinematic-amber disabled:opacity-50 disabled:pointer-events-none';
+const sizes: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'h-8 px-2.5 text-sm',
+  md: 'h-10 px-3 text-sm',
+  lg: 'h-12 px-4 text-base',
+};
 
-  return (
-    <input
-      type={type}
-      className={cn(
-        'appearance-none w-full',
-        baseClasses,
-        variant === 'outline' && 'border-2 border-border text-deep-ink placeholder:text-muted-foreground',
-        variant === 'default' && 'bg-soft-paper text-deep-ink placeholder:text-muted-foreground',
-        sizes[size],
-        className
-      )}
-      ref={ref}
-      {...rest}
-    />
-  );
-});
+export const Input = React.forwardRef<HTMLInputElement, InputProps>(
+  ({ type = 'text', variant = 'default', inputSize = 'md', className, ...rest }, ref) => {
+    return (
+      <input
+        ref={ref}
+        type={type}
+        className={cn(
+          'w-full rounded-md border border-border text-deep-ink placeholder:text-deep-ink/40 transition-colors focus:border-transparent focus:outline-none focus:ring-2 focus:ring-cinematic-amber disabled:pointer-events-none disabled:opacity-50',
+          variant === 'outline' ? 'bg-transparent' : 'bg-soft-paper',
+          sizes[inputSize],
+          className
+        )}
+        {...rest}
+      />
+    );
+  }
+);
 
 Input.displayName = 'Input';

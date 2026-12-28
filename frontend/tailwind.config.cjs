@@ -2,28 +2,29 @@
 module.exports = {
   darkMode: 'class',
   content: [
-    './pages/**/*.{js,ts,jsx,tsx}',
-    './components/**/*.{js,ts,jsx,tsx}',
-    './app/**/*.{js,ts,jsx,tsx}',
+    './app/**/*.{js,ts,jsx,tsx,mdx}',
+    './components/**/*.{js,ts,jsx,tsx,mdx}',
+    './lib/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
     extend: {
       colors: {
-        // Primary palette from visual specification
-        deepInk: '#111918',
-        midnightTeal: '#172C2B',
-        warmIvory: '#F3F0E7',
-        softPaper: '#E8E3D8',
-        burntCopper: '#BA5938',
-        cinematicAmber: '#E5B52F',
-        mistSage: '#A8B8AF',
-        waterMist: '#D5E3DF',
-        
+        // Primary palette from the visual specification
+        'deep-ink': '#111918',
+        'midnight-teal': '#172C2B',
+        'warm-ivory': '#F3F0E7',
+        'soft-paper': '#E8E3D8',
+        'burnt-copper': '#BA5938',
+        'cinematic-amber': '#E5B52F',
+        'mist-sage': '#A8B8AF',
+        'water-mist': '#D5E3DF',
+        border: '#DED8CB',
+
         // Extended palette for interactions
-        amberLight: '#FFEAA7',
-        sageLight: '#D1E7DD',
-        charcoalLight: '#2A2D2E',
-        
+        'amber-light': '#FFEAA7',
+        'sage-light': '#D1E7DD',
+        'charcoal-light': '#2A2D2E',
+
         // State colors
         success: '#10B981',
         warning: '#F59E0B',
@@ -31,16 +32,14 @@ module.exports = {
         info: '#3B82F6',
       },
       fontFamily: {
-        // Expressive heading font
-        display: ['"Playfair Display"', 'serif'],
-        // Elegant body font
+        display: ['"Playfair Display"', 'Georgia', 'serif'],
         body: ['"Inter"', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', 'system-ui', 'sans-serif'],
       },
       borderRadius: {
         lg: 'var(--radius-lg, 0.5rem)',
         md: 'var(--radius-md, 0.375rem)',
         sm: 'var(--radius-sm, 0.25rem)',
-        lg-rounded: 'calc(var(--radius-lg) + 4px)',
       },
       boxShadow: {
         ambient: '0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
@@ -49,9 +48,5 @@ module.exports = {
       },
     },
   },
-  plugins: [
-    require('@tailwindcss/typography'),
-    require('@tailwindcss/forms'),
-    require('@tailwindcss/line-clamp'),
-  ],
-}
+  plugins: [require('@tailwindcss/typography'), require('@tailwindcss/forms')],
+};

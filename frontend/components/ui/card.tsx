@@ -1,62 +1,27 @@
+import React from 'react';
 import { cn } from '@/lib/utils';
 
-interface CardProps {
-  className?: string;
-  classNameHeader?: string;
-}
-
-export const Card = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLProps<HTMLDivElement>
->((props, ref) => {
-  return (
+export const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn(
-        'rounded-lg border bg-white overflow-hidden',
-        props.className
-      )}
+      className={cn('overflow-hidden rounded-lg border border-border bg-white/70', className)}
       {...props}
     />
-  );
-});
-
+  )
+);
 Card.displayName = 'Card';
 
-export const CardHeader = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLDivElementProps
->((props, ref) => {
-  return (
-    <div
-      ref={ref}
-      className={cn(
-        'p-4',
-        'border-b border-border',
-        props.classNameHeader
-      )}
-      {...props}
-    />
-  );
-});
-
+export const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('p-5', className)} {...props} />
+  )
+);
 CardHeader.displayName = 'CardHeader';
 
-export const CardContent = React.forwardRef<
-  HTMLDivElement,
-  React.HTMLDivElementProps
->((props, ref) => {
-  return (
-    <div
-      ref={ref}
-      className={cn(
-        'p-4',
-        'prose-prose--lg prose',
-        props.className
-      )}
-      {...props}
-    />
-  );
-});
-
+export const CardContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div ref={ref} className={cn('p-5 pt-0', className)} {...props} />
+  )
+);
 CardContent.displayName = 'CardContent';

@@ -1,91 +1,129 @@
+import type { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { useParams } from 'next/navigation';
+import { SiteHeader } from '@/components/site-header';
+import { getProvider, providers } from '@/lib/providers';
 
-export default function ProviderDetailsPage() {
-  const { id } = useParams();
-  
-  // Mock provider data
-  const provider = {
-    id: id || '1',
-    name: 'Laundry Elite',
-    tagline: 'Premium garment care since 2010',
-    location: 'Portland, OR',
-    rating: 4.9,
-    bio: 'Specializing in premium fabric care with over 15 years of experience. Our team treats every garment with the utmost care and attention to detail.',
-    services: [
-      { name: 'Wash & Fold', price: '$1.29/kg', description: 'Cleaned, dried, and folded by weight' },
-      { name: 'Dry Clean', price: '$1.79/kg', description: 'Specialized dry cleaning for delicate fabrics' },
-      { name: 'Ironing Only', price: '$0.89/item', description: 'Professional pressing and finishing' },
-    ],
-    image: '/placeholder-provider-1.jpg',
+interface ProviderPageProps {
+  params: { id: string };
+}
+
+export function generateStaticParams() {
+  return providers.map((provider) => ({ id: provider.id }));
+}
+
+export function generateMetadata({ params }: ProviderPageProps): Metadata {
+  const provider = getProvider(params.id);
+
+  if (!provider) {
+    return { title: 'Provider not found' };
+  }
+
+  return {
+    title: provider.name,
+    description: provider.tagline,
   };
+}
+
+export default function ProviderDetailsPage({ params }: ProviderPageProps) {
+  const provider = getProvider(params.id);
+
+  if (!provider) {
+    notFound();
+  }
 
   return (
     <main className="min-h-screen bg-warm-ivory text-deep-ink">
-      <nav className="bg-deep-ink/5 py-4 px-4 mb-6">
-        <div className="container mx-auto flex items-center justify-between">
-          <Link href="/providers" className="text-xl font-display font-bold text-deep-ink">
-            Back to Providers
-          </Link>
-          <div>
-            <h1 className="text-xl font-medium text-deep-ink">
-              {provider.name}
-            </h1>
-          </div>
-        </div>
-      </nav>
+      <SiteHeader title={provider.name} />
 
-      <div className="container mx-auto px-4 max-w-4xl">
-        <div className="grid lg:grid-cols-2 gap-8">
-          {/* Provider Image Section */}
-          <div>
+      <section className="container mx-auto px-4 py-10 md:py-14">
+        <Link
+          href="/providers"
+          className="inline-flex items-center gap-2 text-sm font-medium text-deep-ink/60 transition-colors hover:text-deep-ink"
+        >
+          <span aria-hidden="true">←</span> Back to providers
+        </Link>
+
+        <div className="mt-8 grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
+          <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-deep-ink shadow-rich">
             <Image
               src={provider.image}
               alt={provider.name}
-              width={600}
-              height={400}
-              className="rounded-lg object-cover shadow-rich"
-              loading="lazy"
+              fill
+              priority
+              className="object-cover"
             />
+            {provider.verified ? (
+              <span className="absolute left-4 top-4 rounded-md bg-warm-ivory/95 px-3 py-1 text-xs font-semibold text-deep-ink">
+                Verified provider
+              </span>
+            ) : null}
           </div>
 
-          {/* Provider Info Section */}
           <div>
-            <h2 className="text-3xl md:text-4xl font-display font-bold text-deep-ink mb-4">
+            <p className="eyebrow mb-3">{provider.location}</p>
+            <h1 className="font-display text-4xl font-bold tracking-tight md:text-5xl">
               {provider.name}
             </h1>
-            <p className="text-burnt-copper mb-6">{provider.tagline}</p>
-            
-            <div className="mb-6">
-              <p className="text-deep-ink/60 mb-2">Location</p>
-              <p className="text-deep-ink">{provider.location}</p>
+            <p className="mt-3 text-lg text-burnt-copper">{provider.tagline}</p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-4 text-sm">
+              <p>
+                <span className="text-deep-ink/55">Rating </span>
+                <span className="font-semibold">{provider.rating.toFixed(1)} ★</span>
+              </p>
+              <p>
+                <span className="text-deep-ink/55">From </span>
+                <span className="font-semibold text-burnt-copper">{provider.priceFrom}</span>
+              </p>
+              <p>
+                <span className="text-deep-ink/55">Services </span>
+                <span className="font-semibold">{provider.services.length}</span>
+              </p>
             </div>
-            
-            <div className="mb-6">
-              <p className="text-deep-ink/60 mb-2">Rating</p>
-              <div className="flex items-center gap-2">
-                <svg className="w-5 h-5 text-yellow-500 stroke-current" fill="none" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 4" />
-                </svg>
-                <span className="text-deep-ink">4.9</span>
-              </div>
-            </div>
-            
-            <div className="mt-8 pt-6 border-t border-border">
-              <p className="text-deep-ink/60 mb-4">{provider.bio}</p>
-              <Button 
-                variant="primary" 
-                className="w-full"
-              >
+
+            <p className="mt-5 leading-relaxed text-deep-ink/70">{provider.bio}</p>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Button href="/request" size="lg" className="w-full sm:w-auto">
                 Request a Quote
+              </Button>
+              <Button href="/providers" variant="outline" size="lg" className="w-full sm:w-auto">
+                Compare Providers
               </Button>
             </div>
           </div>
         </div>
-      </div>
+
+        <div className="mt-14 border-t border-border pt-10">
+          <div className="mb-6 flex items-end justify-between gap-4">
+            <div>
+              <p className="eyebrow mb-2">Services & pricing</p>
+              <h2 className="font-display text-3xl font-bold tracking-tight">What they offer</h2>
+            </div>
+          </div>
+
+          <ul className="divide-y divide-border border-y border-border">
+            {provider.services.map((service, index) => (
+              <li
+                key={service.name}
+                className="grid gap-2 py-5 sm:grid-cols-[48px_1fr_auto] sm:items-center sm:gap-6"
+              >
+                <span className="font-display text-xl font-semibold text-burnt-copper">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <div>
+                  <h3 className="font-display text-xl font-semibold">{service.name}</h3>
+                  <p className="mt-1 text-sm text-deep-ink/65">{service.description}</p>
+                </div>
+                <p className="text-sm font-semibold text-deep-ink sm:text-right">{service.price}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
     </main>
   );
 }

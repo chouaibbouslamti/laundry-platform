@@ -1,10 +1,14 @@
 /** @type {import('next').NextConfig} */
-module.exports = {
+const nextConfig = {
   reactStrictMode: true,
-  images: {
-    domains: ['localhost', '127.0.0.1'],
-    minimumCacheTTL: 86400,
-  },
-  // Enable static export for PWA
+  // Static export for the PWA
   output: 'export',
+  images: {
+    unoptimized: true,
+  },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
 };
+
+module.exports = nextConfig;

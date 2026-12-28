@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" role="img" aria-label="Folded ivory linens on deep ink">
+  <defs>
+    <linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111918"/>
+      <stop offset="1" stop-color="#172C2B"/>
+    </linearGradient>
+    <linearGradient id="linen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3F0E7"/>
+      <stop offset="1" stop-color="#D5E3DF"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg1)"/>
+  <circle cx="650" cy="120" r="130" fill="#E5B52F" opacity="0.12"/>
+  <g transform="rotate(-5 400 320)">
+    <rect x="140" y="360" width="520" height="110" rx="8" fill="#A8B8AF"/>
+    <rect x="170" y="260" width="460" height="108" rx="8" fill="url(#linen)"/>
+    <rect x="210" y="164" width="380" height="102" rx="8" fill="#E8E3D8"/>
+    <rect x="340" y="150" width="120" height="20" rx="6" fill="#BA5938"/>
+    <path d="M170 312 H630 M210 216 H590" stroke="#B9B2A3" stroke-width="2" opacity="0.7"/>
+  </g>
+  <path d="M40 520 C 220 470, 560 500, 760 430" fill="none" stroke="#BA5938" stroke-width="6" stroke-linecap="round" opacity="0.85"/>
+</svg>

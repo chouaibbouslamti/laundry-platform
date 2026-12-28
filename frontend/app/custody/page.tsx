@@ -1,132 +1,186 @@
-import Image from 'next/image';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader } from '@/components/ui/card';
+'use client';
+
 import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { SiteHeader } from '@/components/site-header';
+
+const steps = ['Collection', 'Evidence', 'Confirmation', 'Lock'];
+
+const inventory = [
+  { name: 'White cotton shirts', count: 6, note: 'No visible stains' },
+  { name: 'Wool trousers', count: 2, note: 'Light creasing at hem' },
+  { name: 'Linen tablecloth', count: 1, note: 'Good condition' },
+  { name: 'Silk scarves', count: 3, note: 'Hand wash only' },
+];
+
+const evidence = [
+  { label: 'Sealed bag', detail: 'Seal intact · photo captured' },
+  { label: 'Weight check', detail: '8.5 kg · scale reading recorded' },
+  { label: 'Garment tags', detail: '12 tags verified against inventory' },
+];
 
 export default function CustodyPage() {
-  const [step, setStep] = useState(1);
-  const steps = [
-    { name: 'Collection', completed: true },
-    { name: 'Evidence', current: true },
-    { name: 'Confirmation', completed: false },
-    { name: 'Lock', completed: false },
-  ];
+  const [stage, setStage] = useState(1);
+  const [customerConfirmed, setCustomerConfirmed] = useState(false);
+  const [providerConfirmed, setProviderConfirmed] = useState(false);
+
+  const bothConfirmed = customerConfirmed && providerConfirmed;
+  const locked = stage >= 3;
 
   return (
     <main className="min-h-screen bg-warm-ivory text-deep-ink">
-      <nav className="bg-deep-ink/5 py-4 px-4 mb-6">
-        <div className="container mx-auto flex items-center justify-between">
-          <Link href="/" className="text-xl font-display font-bold text-deep-ink">
-            Laundry Platform
-          </Link>
-          <h1 className="text-xl font-medium text-deep-ink">
-            Custody Review
+      <SiteHeader title="Custody Review" />
+
+      <section className="container mx-auto px-4 py-10 md:py-12">
+        <div className="mb-10 max-w-2xl">
+          <p className="eyebrow mb-3">Custody review</p>
+          <h1 className="font-display text-4xl font-bold tracking-tight md:text-5xl">
+            Every handover, documented
           </h1>
+          <p className="mt-4 leading-relaxed text-deep-ink/70">
+            Review the evidence and confirm custody before the bag is locked for care.
+          </p>
         </div>
-      </nav>
 
-      <section className="container mx-auto px-4 py-8">
-        {/* Progress Timeline */}
-        <div className="mb-8">
-          <div className="grid grid-cols-4 gap-2">
-            {steps.map((step, index) => {
-              const isCurrent = index === 1;
-              const isCompleted = step.completed;
-              return (
-                <div key={index} className="col-span-1 flex flex-col items-center gap-1">
-                  <div
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold ${
-                      isCurrent
+        {/* Progress timeline */}
+        <ol className="mb-10 grid grid-cols-4 gap-3">
+          {steps.map((step, index) => {
+            const isDone = index < stage;
+            const isCurrent = index === stage;
+            return (
+              <li key={step} className="flex flex-col items-center gap-2 text-center">
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${
+                    isDone
+                      ? 'bg-deep-ink text-white'
+                      : isCurrent
                         ? 'bg-cinematic-amber text-deep-ink'
-                        : isCompleted
-                          ? 'bg-deep-ink text-white'
-                          : 'bg-soft-paper text-deep-ink/60'}
-                    >
-                      {steps.findIndex((s) => s.name === step.name) + 1}
-                    </div>
-                    <p className="text-xs text-center text-deep-ink/60">{step.name}</p>
-                  </div>
-                </div>
-              )}
-            </div>
+                        : 'bg-soft-paper text-deep-ink/50'
+                  }`}
+                >
+                  {isDone ? '✓' : index + 1}
+                </span>
+                <p
+                  className={`text-xs sm:text-sm ${
+                    isCurrent ? 'font-semibold text-deep-ink' : 'text-deep-ink/55'
+                  }`}
+                >
+                  {step}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Collection details */}
+        <section className="border-t border-border py-8">
+          <h2 className="mb-5 font-display text-2xl font-bold">Collection details</h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: 'Date', value: 'Today' },
+              { label: 'Bag seal', value: 'ABC123XYZ' },
+              { label: 'Weight', value: '8.5 kg' },
+              { label: 'Temperature', value: '22°C' },
+            ].map((item) => (
+              <div key={item.label} className="rounded-lg bg-soft-paper p-4">
+                <p className="text-xs uppercase tracking-wide text-deep-ink/50">{item.label}</p>
+                <p className="mt-1 font-medium">{item.value}</p>
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Collection Details */}
-        <section className="pt-8 pb-6 border-t border-border">
-          <h2 className="text-2xl font-display font-bold text-deep-ink mb-4">
-            Collection Details
-          </h2>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-soft-paper">
-              <p className="text-deep-ink/60 text-sm">Date</p>
-              <p className="text-deep-ink font-medium">Today</p>
-            </div>
-            <div className="p-4 rounded-lg bg-soft-paper">
-              <p className="text-deep-ink/60 text-sm">Bag Seal</p>
-              <p className="text-deep-ink font-medium">ABC123XYZ</p>
-            </div>
-          </div>
-          
-          <div className="grid grid-cols-2 gap-4 pt-4">
-            <div className="p-4 rounded-lg bg-soft-paper">
-              <p className="text-deep-ink/60 text-sm">Weight</p>
-              <p className="text-deep-ink font-medium">8.5kg</p>
-            </div>
-            <div className="p-4 rounded-lg bg-soft-paper">
-              <p className="text-deep-ink/60 text-sm">Temperature</p>
-              <p className="text-deep-ink font-medium">22°C</p>
-            </div>
+        {/* Evidence */}
+        <section className="border-t border-border py-8">
+          <h2 className="mb-5 font-display text-2xl font-bold">Evidence captured</h2>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {evidence.map((item) => (
+              <div
+                key={item.label}
+                className="rounded-lg border border-border bg-white/50 p-5"
+              >
+                <p className="font-display text-lg font-semibold">{item.label}</p>
+                <p className="mt-1 text-sm text-deep-ink/60">{item.detail}</p>
+              </div>
+            ))}
           </div>
         </section>
 
-        {/* Inventory Items */}
-        <section className="pt-8 pb-6 border-t border-border">
-          <h2 className="text-2xl font-display font-bold text-deep-ink mb-6">
-            Garment Inventory
-          </h2>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-soft-paper text-center">
-              <svg className="w-6 h-6 mx-auto mb-2 text-deep-ink" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-4h-2v6a2 2 0 002 2h6a2 2 0 002-2v-4h-6V4h-2v6a2 2 0 002 2h6V4H10zM14 4a2 2 0 012 2v6h2V4h-2V4H14zM14 9v9a2 2 0 01-2 2h-6V9H14zM10 16a2 2 0 012 2v2h2V16H10zM18 16a2 2 0 012 2v2h2V16H18z"/>
-              </svg>
-              <p className="text-deep-ink/60 text-sm">Items Received</p>
-              <p className="text-deep-ink font-medium">12</p>
-            </div>
-            <div className="p-4 rounded-lg bg-soft-paper text-center">
-              <svg className="w-6 h-6 mx-auto mb-2 text-deep-ink" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M17 3H7a2 2 0 00-2 2v10a2 2 0 002 2h4a2 2 0 002-2H7v12a2 2 0 002 2h6a2 2 0 002-2H19v-4h-2V2h4zM7 23H5a2 2 0 01-2-2V5a2 2 0 012-2h10a2 2 0 012 2v4h2V5h-2V23h2z"/>
-              </svg>
-              <p className="text-deep-ink/60 text-sm">Quality Checked</p>
-              <p className="text-deep-ink font-medium">Passed</p>
-            </div>
+        {/* Garment inventory */}
+        <section className="border-t border-border py-8">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+            <h2 className="font-display text-2xl font-bold">Garment inventory</h2>
+            <p className="text-sm text-deep-ink/55">12 items received · Quality check passed</p>
           </div>
+          <ul className="divide-y divide-border border-y border-border">
+            {inventory.map((item) => (
+              <li key={item.name} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <span className="font-medium">{item.name}</span>
+                <span className="text-deep-ink/55">
+                  {item.count} pcs · {item.note}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
-        {/* Confirmation Section */}
-        <section className="pt-8 pb-6 border-t border-border">
-          <h2 className="text-2xl font-display font-bold text-deep-ink mb-6">
-            Confirmations
-          </h2>
-          
-          <div className="grid grid-cols-2 gap-4">
-            <div className="p-4 rounded-lg bg-soft-paper">
-              <p className="text-deep-ink/60 text-sm">Customer Confirmation</p>
-              <p className="text-deep-ink font-medium pending">Pending</p>
+        {/* Confirmation */}
+        <section className="border-t border-border py-8">
+          <h2 className="mb-5 font-display text-2xl font-bold">Confirmations</h2>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg bg-soft-paper p-5">
+              <p className="text-sm text-deep-ink/55">Customer confirmation</p>
+              <p className="mt-1 font-display text-xl font-semibold">
+                {customerConfirmed ? 'Confirmed' : 'Pending'}
+              </p>
+              <Button
+                className="mt-4 w-full"
+                variant={customerConfirmed ? 'outline' : 'primary'}
+                disabled={customerConfirmed || locked}
+                onClick={() => {
+                  setCustomerConfirmed(true);
+                  if (providerConfirmed) setStage(2);
+                }}
+              >
+                {customerConfirmed ? 'Confirmed' : 'Confirm as Customer'}
+              </Button>
             </div>
-            <div className="p-4 rounded-lg bg-soft-paper">
-              <p className="text-deep-ink/60 text-sm">Provider Confirmation</p>
-              <p className="text-deep-ink font-medium pending">Pending</p>
+
+            <div className="rounded-lg bg-soft-paper p-5">
+              <p className="text-sm text-deep-ink/55">Provider confirmation</p>
+              <p className="mt-1 font-display text-xl font-semibold">
+                {providerConfirmed ? 'Confirmed' : 'Pending'}
+              </p>
+              <Button
+                className="mt-4 w-full"
+                variant={providerConfirmed ? 'outline' : 'primary'}
+                disabled={providerConfirmed || locked}
+                onClick={() => {
+                  setProviderConfirmed(true);
+                  if (customerConfirmed) setStage(2);
+                }}
+              >
+                {providerConfirmed ? 'Confirmed' : 'Confirm as Provider'}
+              </Button>
             </div>
           </div>
-          
-          <div className="mt-6">
-            <Button variant="primary" className="w-full">
-              Confirm Provider
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Button
+              size="lg"
+              disabled={!bothConfirmed || locked}
+              onClick={() => setStage(3)}
+            >
+              {locked ? 'Custody Locked' : 'Lock Custody'}
             </Button>
+            <p className="text-sm text-deep-ink/55">
+              {locked
+                ? 'Custody is locked. The bag can now move into care.'
+                : bothConfirmed
+                  ? 'Both sides confirmed. You can lock custody now.'
+                  : 'Both customer and provider must confirm before locking.'}
+            </p>
           </div>
         </section>
       </section>
