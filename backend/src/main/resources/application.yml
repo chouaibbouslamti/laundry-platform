@@ -2,6 +2,25 @@ spring:
   application:
     name: laundry-backend
 
+  # PostgreSQL 18 + PostGIS. Defaults match infra/compose.yaml (port 5433 avoids
+  # clashing with a PostgreSQL already installed on the machine) and .env.example.
+  # Deployments override the values through environment variables; never commit
+  # real credentials. Standard SPRING_DATASOURCE_* variables also override these.
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${POSTGRES_PORT:5433}/${POSTGRES_DB:laundry}
+    username: ${POSTGRES_USER:laundry}
+    password: ${POSTGRES_PASSWORD:change-me-local}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  # One Flyway migration stream for the whole modular monolith. Flyway runs
+  # db/migration/V*.sql at startup and records them in flyway_schema_history.
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
 server:
   port: ${SERVER_PORT:8080}
   error:

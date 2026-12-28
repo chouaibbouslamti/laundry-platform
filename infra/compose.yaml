@@ -1,9 +1,9 @@
 name: laundry-platform
 
-# Local development dependencies. The backend is not wired to them yet:
-# PostgreSQL/Flyway arrive in Step 4 (Phase 1), object storage with evidence
-# uploads and mail with notifications in later steps. Only localhost ports are
-# published so nothing is exposed to the local network.
+# Local development dependencies. The backend connects to PostgreSQL/Flyway
+# since Step 4 (Phase 1); object storage with evidence uploads and mail with
+# notifications are wired in later steps. Only localhost ports are published so
+# nothing is exposed to the local network.
 #
 # Usage: copy .env.example to .env (or run scripts/bootstrap.ps1 -StartInfra),
 # then from the repository root:

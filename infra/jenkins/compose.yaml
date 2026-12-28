@@ -19,6 +19,12 @@ services:
     restart: unless-stopped
     environment:
       JAVA_OPTS: -Djenkins.install.runSetupWizard=false
+      # Testcontainers creates containers on the Docker host and connects to
+      # their published ports. Inside this container "localhost" is Jenkins
+      # itself, so mapped ports must use the host gateway name instead.
+      TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8081:8080"
       - "127.0.0.1:50000:50000"

@@ -79,16 +79,51 @@ pipeline {
 
         stage('Image smoke test') {
             steps {
-                // Start the built image and poll its health endpoint from
-                // inside the container with bash's /dev/tcp. This needs no
-                // extra helper image and works on any Docker host.
+                // The app needs PostgreSQL: start an ephemeral PostgreSQL 18 +
+                // PostGIS container and the built image on a per-build Docker
+                // network. Flyway migrates the empty database when the app
+                // boots, so "UP" also proves the datasource and migrations work
+                // in the packaged image. This needs no helper image and works
+                // on any Docker host.
                 sh '''
                     set -eu
-                    name="laundry-smoke-${BUILD_NUMBER}"
-                    trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
-                    docker run -d --name "$name" "laundry-backend:${IMAGE_TAG}" >/dev/null
+                    suffix="${BUILD_NUMBER}"
+                    network="laundry-smoke-net-${suffix}"
+                    db="laundry-smoke-db-${suffix}"
+                    name="laundry-smoke-${suffix}"
+                    cleanup() {
+                        docker rm -f "$name" "$db" >/dev/null 2>&1 || true
+                        docker network rm "$network" >/dev/null 2>&1 || true
+                    }
+                    trap cleanup EXIT
+
+                    docker network create "$network" >/dev/null
+                    docker run -d --name "$db" --network "$network" \
+                        --network-alias postgres \
+                        -e POSTGRES_DB=laundry \
+                        -e POSTGRES_USER=laundry \
+                        -e POSTGRES_PASSWORD=change-me-smoke \
+                        postgis/postgis:18-3.7 >/dev/null
                     i=0
-                    while [ "$i" -lt 30 ]; do
+                    until docker exec "$db" pg_isready -U laundry -d laundry >/dev/null 2>&1; do
+                        i=$((i + 1))
+                        if [ "$i" -ge 30 ]; then
+                            echo "PostgreSQL smoke container did not become ready; logs:"
+                            docker logs "$db" || true
+                            exit 1
+                        fi
+                        sleep 2
+                    done
+
+                    docker run -d --name "$name" --network "$network" \
+                        -e DB_HOST=postgres \
+                        -e POSTGRES_PORT=5432 \
+                        -e POSTGRES_DB=laundry \
+                        -e POSTGRES_USER=laundry \
+                        -e POSTGRES_PASSWORD=change-me-smoke \
+                        "laundry-backend:${IMAGE_TAG}" >/dev/null
+                    i=0
+                    while [ "$i" -lt 45 ]; do
                         body=$(docker exec "$name" timeout 5 bash -c '
                             exec 3<>/dev/tcp/127.0.0.1/8080
                             printf "GET /actuator/health HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3
@@ -101,8 +136,10 @@ pipeline {
                         i=$((i + 1))
                         sleep 2
                     done
-                    echo "Smoke test failed; container logs:"
+                    echo "Smoke test failed; app logs:"
                     docker logs "$name" || true
+                    echo "Database logs:"
+                    docker logs "$db" || true
                     exit 1
                 '''
             }
@@ -115,7 +152,7 @@ pipeline {
             junit testResults: 'backend/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
         }
         success {
-            echo "Pipeline passed: jar archived, image laundry-backend:${env.IMAGE_TAG} built and smoke-tested."
+            echo "Pipeline passed: jar archived, image laundry-backend:${env.IMAGE_TAG} built and smoke-tested against PostgreSQL."
         }
         failure {
             echo "Pipeline failed; check the failing stage above. Local reproduction: cd backend && ./mvnw -B clean verify"
