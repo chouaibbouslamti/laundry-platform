@@ -133,6 +133,39 @@ class SchemaIntegrationTest extends PostgresTestSupport {
             error -> assertThat(((SQLException) error).getSQLState()).isEqualTo(expectedState));
   }
 
+  private static UUID insertBalancedLedgerPosting(UUID debitAccountId, UUID creditAccountId)
+      throws SQLException {
+    UUID postingId = UUID.randomUUID();
+    try (Connection connection = connect()) {
+      connection.setAutoCommit(false);
+      try {
+        insertLedgerLine(connection, postingId, debitAccountId, "DEBIT");
+        UUID creditEntryId = insertLedgerLine(connection, postingId, creditAccountId, "CREDIT");
+        connection.commit();
+        return creditEntryId;
+      } catch (SQLException failure) {
+        connection.rollback();
+        throw failure;
+      }
+    }
+  }
+
+  private static UUID insertLedgerLine(
+      Connection connection, UUID postingId, UUID accountId, String direction) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "INSERT INTO money_ledger_entries (posting_id, account_id, direction, amount)"
+                + " VALUES (?, ?, ?, 10.00) RETURNING id")) {
+      statement.setObject(1, postingId);
+      statement.setObject(2, accountId);
+      statement.setString(3, direction);
+      try (ResultSet rs = statement.executeQuery()) {
+        rs.next();
+        return rs.getObject(1, UUID.class);
+      }
+    }
+  }
+
   @Test
   void postgisExtensionIsAvailable() throws SQLException {
     String version = querySingle("SELECT postgis_lib_version()", String.class);
@@ -146,7 +179,7 @@ class SchemaIntegrationTest extends PostgresTestSupport {
     int failed =
         querySingle(
             "SELECT count(*)::int FROM flyway_schema_history WHERE NOT success", Integer.class);
-    assertThat(applied).isEqualTo(9);
+    assertThat(applied).isEqualTo(10);
     assertThat(failed).isZero();
   }
 
@@ -249,15 +282,15 @@ class SchemaIntegrationTest extends PostgresTestSupport {
         "23514");
     assertSqlState(() -> execute("DELETE FROM audit_events WHERE id = ?", eventId), "23514");
 
-    UUID accountId =
+    UUID receivableId =
+        querySingle(
+            "SELECT id FROM money_ledger_accounts WHERE code = 'provider_receivable'", UUID.class);
+    UUID revenueId =
         querySingle(
             "SELECT id FROM money_ledger_accounts WHERE code = 'platform_revenue'", UUID.class);
-    UUID entryId =
-        querySingle(
-            "INSERT INTO money_ledger_entries (posting_id, account_id, direction, amount)"
-                + " VALUES (uuidv7(), ?, 'CREDIT', 10.00) RETURNING id",
-            UUID.class,
-            accountId);
+    // The ledger balance trigger (V010) requires a complete posting to commit, so insert a
+    // balanced DEBIT/CREDIT pair in one transaction before testing the append-only guard.
+    UUID entryId = insertBalancedLedgerPosting(receivableId, revenueId);
 
     assertSqlState(
         () -> execute("UPDATE money_ledger_entries SET amount = 99.00 WHERE id = ?", entryId),

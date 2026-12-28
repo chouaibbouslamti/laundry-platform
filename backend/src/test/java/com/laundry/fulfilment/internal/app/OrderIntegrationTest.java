@@ -47,7 +47,8 @@ class OrderIntegrationTest extends PostgresTestSupport {
         UUID.randomUUID(),
         "MAD",
         new BigDecimal("150.00"),
-        new BigDecimal("0.1000"));
+        new BigDecimal("0.1000"),
+        1);
   }
 
   private OrderRecord applyAll(UUID orderId, OrderCommand... commands) {

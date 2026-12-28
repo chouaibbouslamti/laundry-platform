@@ -1,10 +1,13 @@
 package com.laundry.fulfilment.internal.persistence;
 
+import com.laundry.fulfilment.OrderSummary;
 import com.laundry.fulfilment.internal.domain.Hold;
 import com.laundry.fulfilment.internal.domain.LaundryOrder;
 import com.laundry.fulfilment.internal.domain.OrderState;
 import com.laundry.fulfilment.internal.domain.PaymentStatus;
 import com.laundry.shared.ConcurrentUpdateException;
+import com.laundry.shared.CurrencyCode;
+import com.laundry.shared.Money;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.RowMapper;
@@ -36,6 +39,18 @@ public class OrderRepository {
                   rs.getInt("processing_step")),
               rs.getLong("version"));
 
+  private static final RowMapper<OrderSummary> SUMMARY_MAPPER =
+      (rs, rowNum) ->
+          new OrderSummary(
+              rs.getObject("id", UUID.class),
+              rs.getObject("customer_id", UUID.class),
+              rs.getObject("provider_id", UUID.class),
+              new Money(
+                  rs.getBigDecimal("quoted_amount"),
+                  CurrencyCode.of(rs.getString("currency").trim())),
+              rs.getBigDecimal("commission_rate"),
+              rs.getInt("commission_policy_version"));
+
   private final JdbcClient jdbc;
 
   public OrderRepository(JdbcClient jdbc) {
@@ -48,9 +63,9 @@ public class OrderRepository {
     return jdbc.sql(
             "INSERT INTO fulfilment_orders"
                 + " (request_id, quotation_id, customer_id, provider_id, currency, quoted_amount,"
-                + "  commission_rate)"
+                + "  commission_rate, commission_policy_version)"
                 + " VALUES (:requestId, :quotationId, :customerId, :providerId, :currency,"
-                + "         :quotedAmount, :commissionRate)"
+                + "         :quotedAmount, :commissionRate, :commissionPolicyVersion)"
                 + " RETURNING "
                 + COLUMNS)
         .param("requestId", newOrder.requestId())
@@ -60,6 +75,7 @@ public class OrderRepository {
         .param("currency", newOrder.currency())
         .param("quotedAmount", newOrder.quotedAmount())
         .param("commissionRate", newOrder.commissionRate())
+        .param("commissionPolicyVersion", newOrder.commissionPolicyVersion())
         .query(ROW_MAPPER)
         .single();
   }
@@ -69,6 +85,17 @@ public class OrderRepository {
     return jdbc.sql("SELECT " + COLUMNS + " FROM fulfilment_orders WHERE id = :id")
         .param("id", id)
         .query(ROW_MAPPER)
+        .optional();
+  }
+
+  /** Loads the public summary (price and commission terms) of an order. */
+  @Transactional(readOnly = true)
+  public Optional<OrderSummary> findSummaryById(UUID id) {
+    return jdbc.sql(
+            "SELECT id, customer_id, provider_id, quoted_amount, currency, commission_rate,"
+                + " commission_policy_version FROM fulfilment_orders WHERE id = :id")
+        .param("id", id)
+        .query(SUMMARY_MAPPER)
         .optional();
   }
 

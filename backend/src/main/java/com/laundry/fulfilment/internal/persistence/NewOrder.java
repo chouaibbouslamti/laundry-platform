@@ -8,7 +8,8 @@ import java.util.UUID;
  *
  * <p>{@code requestId}, {@code quotationId}, {@code customerId} and {@code providerId} are opaque
  * ids owned by other modules; the row starts in {@code AWAITING_COLLECTION}, unpaid, no hold, step
- * {@code 0}. The commission rate is copied (snapshotted) from the current commission policy.
+ * {@code 0}. The commission rate and policy version are copied (snapshotted) from the commission
+ * policy that was current when the order was created; later policy versions never change them.
  */
 public record NewOrder(
     UUID requestId,
@@ -17,4 +18,5 @@ public record NewOrder(
     UUID providerId,
     String currency,
     BigDecimal quotedAmount,
-    BigDecimal commissionRate) {}
+    BigDecimal commissionRate,
+    int commissionPolicyVersion) {}
