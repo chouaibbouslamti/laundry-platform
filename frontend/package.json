@@ -1,0 +1,26 @@
+{
+  "name": "laundry-platform-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "format": "prettier --write .",
+    "test": "next test"
+  },
+  "dependencies": {
+    "next": "14.0.0",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "styled-components": "6.0.0",
+    "class-variance-authority": "0.7.0",
+    "clsx": "2.1.0",
+    "lucide-react": "0.380.0"
+  },
+  "devDependencies": {
+    "prettier": "3.2.2",
+    "typescript": "5.4.5"
+  }
+}
