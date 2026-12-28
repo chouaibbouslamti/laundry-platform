@@ -1,0 +1,103 @@
+# Step 7: Provider registration, catalog and quotation-to-order bridge
+
+**Plan phase:** Phase 2 – First slice
+
+## What you learn
+
+- How provider profiles are defined and managed (DRAFT → PENDING_VERIFIED → LISTABLE state machine)
+- How service offerings with pricing are modeled and exposed via a repository
+- How the quotation‑to‑order bridge works: when a customer accepts a quotation, an order is created, transport legs are generated, and the request is moved to CONVERTED
+- The pure state machines that drive the booking and custody lifecycles, free of Spring dependencies
+- How the `BookingService` mediates transactions with `SELECT … FOR UPDATE` row locking
+- How the custody dual‑confirmation flow integrates with order completion
+
+## Provider registration
+
+A provider goes through a three‑state lifecycle:
+
+1. **DRAFT** – the profile is being filled in and not yet visible to customers
+2. **PENDING_VERIFIED** – the provider has submitted required information; an administrator must verify
+3. **LISTABLE** – the provider is visible in the catalog and can submit quotations
+
+The pure state machine (`ProviderStateMachine`) governs allowed transitions; the `ProviderService` application service adds the business logic (e.g. `requireVerification()`, `setListable()`). Persistence is handled by `ProviderProfileRecord` and `ProviderRepository`, which store the profile data including user association, city, and listable flag.
+
+## Service offerings
+
+Each provider can list multiple service offerings, each with a specific price structure. Offerings use the `ProviderOfferingRecord` / `ProviderOfferingRepository` pattern, similar to the provider profile. Service types include:
+
+- `WASH_AND_FOLD` – washed and folded by weight
+- `DRY_CLEAN` – dry cleaning service
+- `IRONING_ONLY` – pressing/ironing only
+- `DELICATE` – special care for fragile items
+
+Each offering has a `unit` (e.g. `KG`, `PER_ITEM`) and a `basePrice` (the price per unit). Offerings are active/inactive managed via the repository’s `findListableProviders()` method, which filters by `listable = true`.
+
+## Quotation submission flow
+
+When a provider accepts a request, they submit one or more quotations with pricing for the available service types. The flow is:
+
+1. Customer submits a `Request` (with optional photos)
+2. Provider accepts the request → request moves to **ACCEPTED** state
+3. Provider submits a `Quotation` via `BookingService.submitQuotation()`:
+   - A new `NewQuotation` record is created, starting in **SENT** state
+   - The quotation is tied to the same `requestId` and the provider’s `providerId`
+   - The expiry clock starts from the `quotation_validity_hours` policy
+   - The database’s partial unique index enforces at most one quotation in SENT state per request
+4. Customer reviews the quotation and either accepts or requests changes
+
+The pure `QuotationStateMachine` handles the state transitions: `SENT` → `ACCEPTED` (customer acceptance), `SENT` → `CHANGE_REQUESTED` (customer clarification), `ACCEPTED` → `SUPERSEDED` (new version supersedes old one). The machine stays free of Spring – only the `BookingService` uses it within transactions.
+
+## Quotation acceptance and order creation
+
+When the customer accepts a quotation, `BookingService.acceptQuotationAndCreateOrder()` is called. This is the critical bridge between the quotation phase and the order/fulfilment phase. In one transaction it:
+
+1. Moves the quotation to **ACCEPTED** state via `QuotationCommand.ACCEPT`
+2. Creates an `Order` with the quoted amount, copying customer/provider from the original request
+3. Creates two `TransportLeg`s (collection and delivery) in **PLANNED** state
+4. Moves the request from **ACCEPTED** to **CONVERTED** via `RequestCommand.CONVERT`
+
+The method returns the created `OrderRecord`, which becomes the root for the custody and fulfilment lifecycle.
+
+## End‑to‑end flow summary
+
+```
+Customer request
+↓
+Provider accepts request
+↓
+Provider submits quotation (pricing per service type)
+↓
+Customer accepts quotation
+↓
+BookingService.acceptQuotationAndCreateOrder()
+   ↳ Quotation → ACCEPTED
+   ↳ Order created with quoted amount
+   ↳ Transport legs (collection + delivery, PLANNED)
+   ↳ Request → CONVERTED
+↓
+Collection with bag seal → Custody record opens
+↓
+Evidence upload → Inventory confirmation
+↓
+Customer + provider confirm revision → Locked
+↓
+Price gate → Order completion
+```
+
+## Key pure state machines
+
+- **`ProviderStateMachine`** – DRAFT → PENDING_VERIFIED → LISTABLE, with transition validation
+- **`QuotationStateMachine`** – SENT ↔ ACCEPTED ↔ REJECTED ↔ SUPERSEDED, no Spring dependencies
+- **`RequestStateMachine`** – SUBMITTED → ACCEPTED → CONVERTED (after quotation acceptance), with CANCEL_REQUEST and EXPIRE_REQUEST
+- **`RevisionStateMachine`** – OPEN → CONFIRMED_BY_CUSTOMER/CONFIRMED_BY_PROVIDER → LOCKED (dual confirmation)
+
+## Relevant files
+
+- `ProviderProfileRecord` / `ProviderRepository` – provider profile persistence
+- `ProviderService` – `createProfile()`, `requireVerification()`, `setListable()`
+- `ProviderOfferingRecord` / `ProviderOfferingRepository` – service offering persistence
+- `QuotationStateMachine` – pure state machine for quotation versions
+- `BookingService.acceptQuotationAndCreateOrder()` – the quotation→order bridge
+- `BookingService.submitQuotation()` – submit a new quotation version
+- `RequestStateMachine` – request state transitions including CONVERT
+- `RevisionStateMachine` – dual confirmation for inventory revisions

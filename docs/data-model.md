@@ -8,14 +8,16 @@ they do. The decisions behind it are recorded in
 [ADR 017](adr/017-module-owned-tables-and-database-invariants.md) and
 [ADR 018](adr/018-exact-money-and-double-entry-ledger.md).
 
-> Status after Step 5: all baseline tables for every module exist and are created by
-> Flyway at application startup (10 migrations; `V010` adds money integrity guards, not
-> tables). Persistence adapters and integration tests exist for the aggregates already
-> modelled as pure state machines in Step 3 (booking requests, quotations, orders,
-> transport legs, custody records and inventory revisions) and for the Step 5 money
-> flow: commission snapshots are written when an order is created, cash payments are
-> recorded once per order, and positive commissions are posted to the double-entry
-> ledger. The other tables are ready for the later steps that will write to them.
+> Status after Step 7: all baseline tables for every module exist and are created by
+> Flyway at application startup (11 migrations; `V010` adds money integrity guards,
+> not tables; `V011` adds idempotency key table; provider catalog and order‑creation
+> tables added in V003/V004/V006 schema). Persistence adapters and integration tests
+> exist for the aggregates already modelled as pure state machines in Step 3 (booking
+> requests, quotations, orders, transport legs, custody records and inventory revisions)
+> and for the Step 5 money flow: commission snapshots are written when an order is
+> created, cash payments are recorded once per order, and positive commissions are
+> posted to the double-entry ledger. The provider registration and quotation‑to‑order
+> bridge (Step 7) integrates the booking and custody modules.
 
 ---
 
