@@ -74,6 +74,18 @@ public class ProviderRepository {
         .optional();
   }
 
+  @Transactional(readOnly = true)
+  public List<ProviderProfileRecord> findListableProviders(String city) {
+    return jdbc.sql(
+            "SELECT "
+                + COLUMNS
+                + " FROM provider_profiles"
+                + " WHERE status = 'LISTABLE' AND city = :city")
+        .param("city", city)
+        .query(ROW_MAPPER)
+        .list();
+  }
+
   @Transactional
   public ProviderProfileRecord updateStatus(UUID id, String status, long expectedVersion) {
     int rows =

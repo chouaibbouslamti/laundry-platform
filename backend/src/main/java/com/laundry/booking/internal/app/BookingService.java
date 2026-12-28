@@ -1,24 +1,36 @@
 package com.laundry.booking.internal.app;
 
+import com.laundry.booking.internal.domain.Hold;
+import com.laundry.booking.internal.domain.LaundryOrder;
+import com.laundry.booking.internal.domain.OrderCommand;
+import com.laundry.booking.internal.domain.OrderState;
+import com.laundry.booking.internal.domain.PaymentStatus;
 import com.laundry.booking.internal.domain.QuotationCommand;
 import com.laundry.booking.internal.domain.QuotationState;
-import com.laundry.booking.internal.domain.QuotationStateMachine;
-import com.laundry.booking.internal.domain.RequestCommand;
 import com.laundry.booking.internal.domain.RequestState;
 import com.laundry.booking.internal.domain.RequestStateMachine;
+import com.laundry.booking.internal.domain.TransportLegCommand;
+import com.laundry.booking.internal.domain.TransportLegState;
+import com.laundry.booking.internal.domain.TransportLegStateMachine;
+import com.laundry.booking.internal.persistence.NewOrder;
 import com.laundry.booking.internal.persistence.NewQuotation;
-import com.laundry.booking.internal.persistence.NewRequest;
+import com.laundry.booking.internal.persistence.NewTransportLeg;
+import com.laundry.booking.internal.persistence.OrderRecord;
+import com.laundry.booking.internal.persistence.OrderRepository;
 import com.laundry.booking.internal.persistence.QuotationRecord;
 import com.laundry.booking.internal.persistence.QuotationRepository;
 import com.laundry.booking.internal.persistence.RequestRecord;
 import com.laundry.booking.internal.persistence.RequestRepository;
+import com.laundry.booking.internal.persistence.TransportLegRecord;
+import com.laundry.booking.internal.persistence.TransportLegRepository;
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Application service for the booking lifecycle.
- *
  * <p>This is where transactions live: a transition locks the row ({@code SELECT ... FOR UPDATE}),
  * asks the pure state machine for the next state (which throws {@code IllegalTransitionException}
  * when the command is not allowed), and saves the row. The pure machine stays free of Spring.
@@ -28,10 +40,18 @@ public class BookingService {
 
   private final RequestRepository requests;
   private final QuotationRepository quotations;
+  private final OrderRepository orders;
+  private final TransportLegRepository legs;
 
-  public BookingService(RequestRepository requests, QuotationRepository quotations) {
+  public BookingService(
+      RequestRepository requests,
+      QuotationRepository quotations,
+      OrderRepository orders,
+      TransportLegRepository legs) {
     this.requests = requests;
     this.quotations = quotations;
+    this.orders = orders;
+    this.legs = legs;
   }
 
   @Transactional
@@ -67,4 +87,59 @@ public class BookingService {
   public QuotationRecord getQuotation(UUID quotationId) {
     return quotations.findById(quotationId).orElseThrow();
   }
-}
+
+  /**
+   * Accept a quotation and create an order + transport legs.
+   * <p>This is the bridge between the quotation phase and the order/fulfilment phase.
+   * <ul>
+   *   <li>Moves the quotation to {@code ACCEPTED} state.</li>
+   *   <li>Creates an order with the quoted amount, copying customer/provider from the request.</li>
+   *   <li>Creates initial transport legs (collection and delivery) for the request.</li>
+   *   <li>Moves the request to {@code CONVERTED} state.</li * </ul>
+   */
+  @Transactional
+  public OrderRecord acceptQuotationAndCreateOrder(
+      UUID quotationId,
+      UUID requestId,
+      String businessName,
+      String legalName) {
+    // 1. Move quotation to ACCEPTED
+    QuotationRecord quotation = transitionQuotation(quotationId, QuotationCommand.ACCEPT);
+
+    // 2. Create the order from the quotation
+    OrderRecord order = orders.create(
+        new NewOrder(
+            quotation.id(),
+            quotation.providerId(),
+            requestId,
+            quotation.requestId(),
+            quotation.currency(),
+            quotation.quotedAmount(),
+            quotation.unit(),
+            quotation.basePrice()));
+
+    // 3. Create transport legs for the request
+    RequestRecord request = requests.findById(requestId).orElseThrow();
+    TransportLegRecord collectionLeg =
+        legs.create(
+            new NewTransportLeg(
+                request.id(),
+                request.customerId(),
+                request.providerId(),
+                TransportLegState.PLANNED,
+                "Collection"));
+
+    TransportLegRecord deliveryLeg =
+        legs.create(
+            new NewTransportLeg(
+                request.id(),
+                request.customerId(),
+                request.providerId(),
+                TransportLegState.PLANNED,
+                "Delivery"));
+
+    // 4. Move request to CONVERTED (quotation accepted, order created)
+    requests.transitionRequest(requestId, RequestStateMachine.CONVERTED);
+
+    return order;
+  }

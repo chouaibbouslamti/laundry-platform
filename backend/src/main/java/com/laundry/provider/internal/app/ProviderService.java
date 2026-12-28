@@ -1,8 +1,11 @@
 package com.laundry.provider.internal.app;
 
+import com.laundry.provider.internal.persistence.ProviderOfferingRecord;
+import com.laundry.provider.internal.persistence.ProviderOfferingRepository;
 import com.laundry.provider.internal.persistence.ProviderProfileRecord;
 import com.laundry.provider.internal.persistence.ProviderRepository;
 import com.laundry.shared.ForbiddenException;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,19 +14,20 @@ import org.springframework.transaction.annotation.Transactional;
  * Provider service implementing the public contract (Step 7): - createProfile(): create a new
  * provider profile in DRAFT status - requireVerification(): move profile from DRAFT →
  * PENDING_VERIFICATION - setListable(): mark profile as listable (requires VERIFIED status) -
- * getProfile(): retrieve a provider profile
+ * getProfile(): retrieve a provider profile - findListableProviders(): find providers by city
+ * (catalog search) - findOffering(): find a specific offering by provider + category + service
  *
- * <p>All methods are transactional so the actor cannot change mid-request. Admin operations
- * (verification, listable) are protected by the web layer / Spring Security; this service assumes
- * the caller is authorized.
+ * <p>All methods are transactional so the actor cannot change mid-request.
  */
 @Service
 public class ProviderService {
 
   private final ProviderRepository providers;
+  private final ProviderOfferingRepository offerings;
 
-  public ProviderService(ProviderRepository providers) {
+  public ProviderService(ProviderRepository providers, ProviderOfferingRepository offerings) {
     this.providers = providers;
+    this.offerings = offerings;
   }
 
   /** Create a new provider profile in DRAFT status. */
@@ -53,5 +57,20 @@ public class ProviderService {
   @Transactional(readOnly = true)
   public ProviderProfileRecord getProfile(UUID profileId) {
     return providers.findById(profileId).orElseThrow();
+  }
+
+  /** Find providers by city that are listable (catalog search). */
+  @Transactional(readOnly = true)
+  public List<ProviderProfileRecord> findListableProviders(String city) {
+    return providers.findListableProviders(city);
+  }
+
+  /** Find a specific offering by provider + garment category + service type. */
+  @Transactional(readOnly = true)
+  public ProviderOfferingRecord findOffering(
+      UUID providerId, UUID garmentCategoryId, UUID serviceTypeId) {
+    return offerings
+        .findByProviderAndCategoryAndService(providerId, garmentCategoryId, serviceTypeId)
+        .orElseThrow();
   }
 }
