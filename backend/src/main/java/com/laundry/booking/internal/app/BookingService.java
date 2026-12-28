@@ -7,6 +7,7 @@ import com.laundry.booking.internal.domain.OrderState;
 import com.laundry.booking.internal.domain.PaymentStatus;
 import com.laundry.booking.internal.domain.QuotationCommand;
 import com.laundry.booking.internal.domain.QuotationState;
+import com.laundry.booking.internal.domain.RequestCommand;
 import com.laundry.booking.internal.domain.RequestState;
 import com.laundry.booking.internal.domain.RequestStateMachine;
 import com.laundry.booking.internal.domain.TransportLegCommand;
@@ -96,7 +97,7 @@ public class BookingService {
    *   <li>Moves the quotation to {@code ACCEPTED} state.</li>
    *   <li>Creates an order with the quoted amount, copying customer/provider from the request.</li>
    *   <li>Creates initial transport legs (collection and delivery) for the request.</li>
-   *   <li>Moves the request to {@code CONVERTED} state.</li * </ul>
+   *   <li>Moves the request from ACCEPTED to CONVERTED via {@link RequestCommand#CONVERT}.</li * </ul>
    */
   @Transactional
   public OrderRecord acceptQuotationAndCreateOrder(
@@ -139,8 +140,8 @@ public class BookingService {
                 TransportLegState.PLANNED,
                 "Delivery"));
 
-    // 4. Move request to CONVERTED (quotation accepted, order created)
-    requests.transitionRequest(requestId, RequestStateMachine.CONVERTED);
+    // 4. Move request from ACCEPTED to CONVERTED via CONVERT command
+    requests.transitionRequest(requestId, RequestCommand.CONVERT);
 
     return order;
   }
