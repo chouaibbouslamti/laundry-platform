@@ -120,6 +120,41 @@ The `custody_evidence` table stores immutable evidence metadata per custody reco
 - **Discrepancy handling**: `DISCREPANCY_PHOTO` kind flags items that don’t match the inventory; recorded in the revision state machine for later resolution
 - **Linkage**: evidence may be attached to a custody record (global) or to a specific revision (per‑revision findings)
 
+## Item 6: Dual‑confirmation lock completion
+
+The `RevisionStateMachine` enforces the dual‑confirmation protocol that locks an inventory revision:
+
+- **OPEN** → first party confirms → **CONFIRMED_BY_CUSTOMER** or **CONFIRMED_BY_PROVIDER**
+  - Only the *other* party may now confirm
+- **CONFIRMED_BY_CUSTOMER** → provider confirms → **LOCKED**
+- **CONFIRMED_BY_PROVIDER** → customer confirms → **LOCKED**
+- **LOCKED** is terminal: no further confirmation or `SUPERSEDE` can change a locked revision
+  - Children (`custody_revision_items`, `custody_confirmations`) become immutable too
+- **SUPERSEDE** replaces an open or half‑confirmed revision with a new one (revision number increments), restarting the confirmation flow
+  - A locked revision cannot be superseded
+
+**Transaction pattern** (in `BookingService`):
+
+1. `confirmCustomerRevision(revisionId, actorId)` → records `CUSTOMER` confirmation, moves state via `RevisionStateMachine`
+2. `confirmProviderRevision(revisionId, actorId)` → records `PROVIDER` confirmation, moves state via `RevisionStateMachine` to **LOCKED**
+3. After both confirmations, the revision is locked and the order proceeds to the **price gate**
+
+**Discrepancy handling** (before lock):
+
+- If `priceDiffersFromQuote` is `true`, the revision notes this flag
+- The provider may submit a correction via `submitCorrection()` which creates a new `OPEN` revision
+- Until both parties confirm, either can `SUPERSEDE` to replace the current revision
+
+**Price gate unlock**:
+
+- ✅ Once the revision is **LOCKED**, the price gate is open
+- The order can advance through processing steps
+- Fulfilment transport legs execute (collection → delivery)
+- Items are returned with return inspection
+- Order completion is recorded
+```
+```
+
 ## Relevant files
 
 - `ProviderProfileRecord` / `ProviderRepository` – provider profile persistence
@@ -131,6 +166,7 @@ The `custody_evidence` table stores immutable evidence metadata per custody reco
 - `BookingService.uploadEvidence()` – upload evidence metadata (Item 5)
 - `BookingService.startCustody()` – open custody record at collection (Item 4)
 - `BookingService.submitRevision()` – submit inventory revision (Item 4)
-- `BookingService.confirmCustomerRevision()` / `confirmProviderRevision()` – dual confirmation (Item 4, 6)
+- `BookingService.confirmCustomerRevision()` / `confirmProviderRevision()` – dual confirmation (Items 4, 6)
+- `BookingService.confirmCustomerRevision()` / `confirmProviderRevision()` – dual confirmation lock completion (Item 6)
 - `RequestStateMachine` – request state transitions including CONVERT
-- `RevisionStateMachine` – dual confirmation for inventory revisions
+- `RevisionStateMachine` – dual confirmation for inventory revisions and lock completion
