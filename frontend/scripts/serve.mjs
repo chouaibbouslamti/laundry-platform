@@ -1,106 +1,52 @@
-#!/usr/bin/env node
-/**
- * Dependency-free static preview server for the Next.js export in `out/`.
- *
- * Mirrors how `next.config.js` exports routes (`trailingSlash: true`):
- *   /providers/       -> out/providers/index.html
- *   /sw.js            -> out/sw.js
- *   unknown path      -> out/404.html with HTTP 404
- *
- * Usage: node scripts/serve.mjs [port]   (default: PORT env or 3000)
- */
-import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createServer } from 'http';
+import { readFileSync } from 'fs';
+import { join, extname } from 'path';
+import { fileURLToPath } from 'url';
 
-const root = resolve(fileURLToPath(new URL('../out', import.meta.url)));
-const port = Number(process.argv[2] ?? process.env.PORT ?? 3000);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = join(__filename, '..', '..');
+const outDir = join(__dirname, 'out');
 
-const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.svg': 'image/svg+xml',
+const MIME_TYPES = {
+  '.html': 'text/html',
+  '.js': 'application/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
   '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8',
-  '.xml': 'application/xml; charset=utf-8',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
+  '.webmanifest': 'application/manifest+json',
 };
 
-if (!existsSync(join(root, 'index.html'))) {
-  console.error('No static export found in out/. Run `npm run build` first.');
-  process.exit(1);
-}
-
-function resolveFile(pathname) {
-  let decoded;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    return null;
-  }
-  const safe = normalize(decoded).replace(/^(\.\.[/\\])+/, '');
-  const target = resolve(root, `.${sep}${safe}`);
-  if (target !== root && !target.startsWith(root + sep)) return null;
-
-  if (existsSync(target)) {
-    const stat = statSync(target);
-    if (stat.isFile()) return target;
-    if (stat.isDirectory()) {
-      const index = join(target, 'index.html');
-      if (existsSync(index)) return index;
-    }
-  }
-  // Allow extensionless URLs (e.g. /providers -> out/providers/index.html or out/providers.html).
-  const html = `${target}.html`;
-  if (existsSync(html) && statSync(html).isFile()) return html;
-  return null;
-}
-
 const server = createServer((req, res) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.writeHead(405, { Allow: 'GET, HEAD' });
-    res.end();
-    return;
+  let filePath = join(outDir, req.url === '/' ? 'index.html' : req.url);
+
+  // Handle trailing slash for directory routes
+  if (req.url.endsWith('/') && !filePath.endsWith('.html')) {
+    filePath = join(filePath, 'index.html');
   }
 
-  const { pathname } = new URL(req.url ?? '/', 'http://localhost');
-  const file = resolveFile(pathname);
+  const ext = extname(filePath);
+  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-  if (!file) {
-    const notFound = join(root, '404.html');
-    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
-    if (req.method === 'HEAD' || !existsSync(notFound)) {
-      res.end();
-    } else {
-      createReadStream(notFound).pipe(res);
+  try {
+    const content = readFileSync(filePath);
+    res.writeHead(200, { 'Content-Type': contentType });
+    res.end(content);
+  } catch {
+    // Try index.html for SPA-like routing
+    try {
+      const content = readFileSync(join(outDir, 'index.html'));
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(content);
+    } catch {
+      res.writeHead(404);
+      res.end('Not found');
     }
-    return;
-  }
-
-  const headers = {
-    'Content-Type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
-  };
-  if (file.endsWith(`${sep}sw.js`) || file.endsWith('manifest.webmanifest')) {
-    headers['Cache-Control'] = 'no-cache';
-  }
-  res.writeHead(200, headers);
-  if (req.method === 'HEAD') {
-    res.end();
-  } else {
-    createReadStream(file).pipe(res);
   }
 });
 
-server.listen(port, () => {
-  console.log(`Serving frontend/out at http://localhost:${port}`);
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+  console.log(`Static server running at http://localhost:${PORT}`);
 });

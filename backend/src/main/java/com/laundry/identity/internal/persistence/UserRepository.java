@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserRepository {
 
   private static final String COLUMNS =
-      "id, phone, email, display_name, is_active, version, created_at, updated_at, token_hash";
+      "id, phone, email, display_name, is_active, version, created_at, updated_at, token_hash, password_hash";
 
   private static final RowMapper<UserRecord> ROW_MAPPER =
       (rs, rowNum) ->
@@ -29,6 +29,7 @@ public class UserRepository {
               rs.getObject("created_at", OffsetDateTime.class),
               rs.getObject("updated_at", OffsetDateTime.class),
               rs.getString("token_hash"),
+              rs.getString("password_hash"),
               List.of()); // roles are resolved from identity_user_roles
 
   private final JdbcClient jdbc;
@@ -39,15 +40,16 @@ public class UserRepository {
 
   /** Insert a new user in ACTIVE state. */
   @Transactional
-  public UserRecord create(String phone, String email, String displayName) {
+  public UserRecord create(String phone, String email, String displayName, String passwordHash) {
     return jdbc.sql(
-            "INSERT INTO identity_users (phone, email, display_name, is_active)"
-                + " VALUES (:phone, :email, :displayName, true)"
+            "INSERT INTO identity_users (phone, email, display_name, is_active, password_hash)"
+                + " VALUES (:phone, :email, :displayName, true, :passwordHash)"
                 + " RETURNING "
                 + COLUMNS)
         .param("phone", phone)
         .param("email", email)
         .param("displayName", displayName)
+        .param("passwordHash", passwordHash)
         .query(ROW_MAPPER)
         .single();
   }
@@ -68,6 +70,14 @@ public class UserRepository {
         .optional();
   }
 
+  @Transactional(readOnly = true)
+  public Optional<UserRecord> findByEmail(String email) {
+    return jdbc.sql("SELECT " + COLUMNS + " FROM identity_users WHERE lower(email) = lower(:email)")
+        .param("email", email)
+        .query(ROW_MAPPER)
+        .optional();
+  }
+
   /**
    * Optimistic-update-aware save.
    *
@@ -80,7 +90,7 @@ public class UserRepository {
                 "UPDATE identity_users"
                     + " SET phone = :phone, email = :email, display_name = :displayName,"
                     + "     is_active = :isActive, version = version + 1, updated_at = now(),"
-                    + "     token_hash = :tokenHash"
+                    + "     token_hash = :tokenHash, password_hash = :passwordHash"
                     + " WHERE id = :id AND version = :expectedVersion")
             .param("id", id)
             .param("expectedVersion", expectedVersion)
@@ -89,6 +99,7 @@ public class UserRepository {
             .param("displayName", updated.displayName())
             .param("isActive", updated.isActive())
             .param("tokenHash", updated.tokenHash())
+            .param("passwordHash", updated.passwordHash())
             .update();
     if (rows == 0) {
       throw new ConcurrentUpdateException(
@@ -103,6 +114,17 @@ public class UserRepository {
     jdbc.sql("UPDATE identity_users SET token_hash = :tokenHash, updated_at = now() WHERE id = :id")
         .param("tokenHash", tokenHash)
         .param("id", id)
+        .update();
+  }
+
+  /** Assign a role to a user. */
+  @Transactional
+  public void assignRole(UUID userId, String role) {
+    jdbc.sql(
+            "INSERT INTO identity_user_roles (user_id, role, granted_at)"
+                + " VALUES (:userId, :role, now())")
+        .param("userId", userId)
+        .param("role", role)
         .update();
   }
 }

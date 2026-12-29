@@ -1,8 +1,9 @@
-# Static PWA runtime image. Build from ./out (run `npm ci && npm run build`
-# first in CI or locally); nginx serves the exported static files.
-FROM nginx:1.27-alpine
+# Frontend static runtime image (nginx)
+FROM nginx:alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY out /usr/share/nginx/html
+COPY out/ /usr/share/nginx/html/
 
 EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]

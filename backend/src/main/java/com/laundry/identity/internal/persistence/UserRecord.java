@@ -14,4 +14,5 @@ public record UserRecord(
     OffsetDateTime createdAt,
     OffsetDateTime updatedAt,
     String tokenHash,
+    String passwordHash,
     List<String> roles) {}
