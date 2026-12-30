@@ -4,6 +4,7 @@ import com.laundry.identity.internal.persistence.UserRecord;
 import com.laundry.identity.internal.persistence.UserRepository;
 import com.laundry.shared.ForbiddenException;
 import com.laundry.shared.UnauthenticatedException;
+import com.laundry.shared.web.TokenAuthenticator.TokenPrincipal;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,10 +32,15 @@ public class IdentityService {
   @Transactional(readOnly = true)
   public UserRecord currentActor() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication == null || !(authentication.getPrincipal() instanceof String tokenHash)) {
-      throw new UnauthenticatedException("No authenticated actor");
+    String tokenHash = null;
+    if (authentication != null) {
+      if (authentication.getPrincipal() instanceof TokenPrincipal principal) {
+        tokenHash = principal.tokenHash();
+      } else if (authentication.getPrincipal() instanceof String value) {
+        tokenHash = value;
+      }
     }
-    if (tokenHash.isEmpty()) {
+    if (tokenHash == null || tokenHash.isEmpty()) {
       throw new UnauthenticatedException("No authenticated actor");
     }
     return users

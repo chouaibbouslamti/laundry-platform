@@ -16,12 +16,21 @@ export default function LoginForm() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [nextPath, setNextPath] = useState<string | null>(null);
+
+  // Honor a safe same-origin ?next=/path redirect (used when guests try to star/comment).
+  useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get('next');
+    if (next && next.startsWith('/') && !next.startsWith('//')) {
+      setNextPath(next);
+    }
+  }, []);
 
   useEffect(() => {
     if (!initializing && user) {
-      router.replace(landingForRoles(user.roles));
+      router.replace(nextPath ?? landingForRoles(user.roles));
     }
-  }, [initializing, user, router]);
+  }, [initializing, user, router, nextPath]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,7 +47,7 @@ export default function LoginForm() {
     setSubmitting(true);
     try {
       const nextUser = await login(email.trim(), password);
-      router.push(landingForRoles(nextUser.roles));
+      router.push(nextPath ?? landingForRoles(nextUser.roles));
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to sign in. Please try again.');
     } finally {

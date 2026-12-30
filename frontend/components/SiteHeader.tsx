@@ -31,6 +31,12 @@ export default function SiteHeader() {
 
         <nav className="hidden items-center gap-1 text-sm text-slate-300 sm:flex">
           <Link
+            href="/feed/"
+            className="rounded-lg px-3 py-2 transition hover:bg-white/5 hover:text-white"
+          >
+            Feed
+          </Link>
+          <Link
             href="/providers/"
             className="rounded-lg px-3 py-2 transition hover:bg-white/5 hover:text-white"
           >

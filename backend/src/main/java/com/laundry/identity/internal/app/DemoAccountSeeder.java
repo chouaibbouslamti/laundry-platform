@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Disable in production with {@code DEMO_SEED_ACCOUNTS=false}.
  */
 @Component
+@Order(1)
 public class DemoAccountSeeder implements ApplicationRunner {
 
   public static final String DEMO_PASSWORD = "Iclean2026!";

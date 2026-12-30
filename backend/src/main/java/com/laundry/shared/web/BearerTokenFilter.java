@@ -45,8 +45,7 @@ final class BearerTokenFilter extends OncePerRequestFilter {
                       .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
                       .toList();
               UsernamePasswordAuthenticationToken authentication =
-                  UsernamePasswordAuthenticationToken.authenticated(
-                      principal.tokenHash(), null, authorities);
+                  UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
               SecurityContext context = SecurityContextHolder.createEmptyContext();
               context.setAuthentication(authentication);
               SecurityContextHolder.setContext(context);

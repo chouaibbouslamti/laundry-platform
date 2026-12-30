@@ -27,6 +27,8 @@ public class BearerTokenAuthenticator implements TokenAuthenticator {
     return users
         .findByTokenHash(tokenHash)
         .filter(UserRecord::isActive)
-        .map(user -> new TokenPrincipal(tokenHash, user.roles()));
+        .map(user ->
+            new TokenPrincipal(
+                tokenHash, user.id(), user.email(), user.displayName(), user.roles()));
   }
 }

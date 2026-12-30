@@ -106,12 +106,22 @@ export default function ProviderCard({
         ) : (
           <p className="text-xs text-slate-400">Prices available on request</p>
         )}
-        <Link
-          href={`/request/?provider=${provider.id}`}
-          className="inline-flex shrink-0 items-center rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-blue-500"
-        >
-          Request pickup
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href={`/providers/view/?id=${provider.id}`}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex items-center rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/10"
+          >
+            View profile
+          </Link>
+          <Link
+            href={`/request/?provider=${provider.id}`}
+            onClick={(event) => event.stopPropagation()}
+            className="inline-flex items-center rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg shadow-sky-500/20 transition hover:from-sky-400 hover:to-blue-500"
+          >
+            Request pickup
+          </Link>
+        </div>
       </div>
     </article>
   );

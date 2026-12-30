@@ -221,6 +221,67 @@ public class ProviderRepository {
         .optional();
   }
 
+  /** Own profile for the provider dashboard, with decoded coordinates and verification status. */
+  @Transactional(readOnly = true)
+  public Optional<ProviderOwnProfile> findOwnProfileByUserId(UUID userId) {
+    return jdbc.sql(
+            "SELECT p.id, p.business_name, p.description, p.phone, p.city, p.address_line,"
+                + " CASE WHEN p.location IS NULL THEN NULL"
+                + "      ELSE ST_Y(p.location::geometry) END AS latitude,"
+                + " CASE WHEN p.location IS NULL THEN NULL"
+                + "      ELSE ST_X(p.location::geometry) END AS longitude,"
+                + " p.status, p.is_listable, p.created_at"
+                + " FROM provider_profiles p WHERE p.user_id = :userId")
+        .param("userId", userId)
+        .query((rs, rowNum) ->
+            new ProviderOwnProfile(
+                rs.getObject("id", UUID.class),
+                rs.getString("business_name"),
+                rs.getString("description"),
+                rs.getString("phone"),
+                rs.getString("city"),
+                rs.getString("address_line"),
+                rs.getObject("latitude", Double.class),
+                rs.getObject("longitude", Double.class),
+                rs.getString("status"),
+                rs.getBoolean("is_listable"),
+                rs.getObject("created_at", OffsetDateTime.class)))
+        .optional();
+  }
+
+  /** Public provider profile with post and Clean-star aggregates. */
+  @Transactional(readOnly = true)
+  public Optional<ProviderPublicProfile> findPublicProfile(UUID id) {
+    return jdbc.sql(
+            "SELECT p.id, p.business_name, p.description, p.city, p.address_line,"
+                + " CASE WHEN p.location IS NULL THEN NULL"
+                + "      ELSE ST_Y(p.location::geometry) END AS latitude,"
+                + " CASE WHEN p.location IS NULL THEN NULL"
+                + "      ELSE ST_X(p.location::geometry) END AS longitude,"
+                + " (p.status = 'VERIFIED') AS verified, p.created_at,"
+                + " (SELECT count(*)::int FROM provider_posts pp WHERE pp.provider_id = p.id)"
+                + "   AS post_count,"
+                + " (SELECT count(*)::int FROM provider_post_stars s"
+                + "   JOIN provider_posts pp ON pp.id = s.post_id"
+                + "   WHERE pp.provider_id = p.id) AS total_stars"
+                + " FROM provider_profiles p WHERE p.id = :id")
+        .param("id", id)
+        .query((rs, rowNum) ->
+            new ProviderPublicProfile(
+                rs.getObject("id", UUID.class),
+                rs.getString("business_name"),
+                rs.getString("description"),
+                rs.getString("city"),
+                rs.getString("address_line"),
+                rs.getObject("latitude", Double.class),
+                rs.getObject("longitude", Double.class),
+                rs.getBoolean("verified"),
+                rs.getObject("created_at", OffsetDateTime.class),
+                rs.getInt("post_count"),
+                rs.getInt("total_stars")))
+        .optional();
+  }
+
   @Transactional(readOnly = true)
   public List<ProviderProfileRecord> findListableProviders(String city) {
     return jdbc.sql(

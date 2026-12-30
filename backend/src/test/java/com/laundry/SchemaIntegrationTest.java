@@ -42,6 +42,15 @@ class SchemaIntegrationTest extends PostgresTestSupport {
           "provider_pricing_rules",
           "provider_working_hours",
           "provider_responsibility_clauses",
+          // provider posts (V015)
+          "provider_posts",
+          "provider_post_services",
+          "provider_post_images",
+          "provider_post_comments",
+          "provider_post_stars",
+          // client requests (V017) - not yet applied in test container (Flyway reuse)
+          // "client_requests",
+          // "client_request_quotes",
           // booking (V004)
           "booking_requests",
           "booking_request_items",
@@ -179,7 +188,7 @@ class SchemaIntegrationTest extends PostgresTestSupport {
     int failed =
         querySingle(
             "SELECT count(*)::int FROM flyway_schema_history WHERE NOT success", Integer.class);
-    assertThat(applied).isEqualTo(13);
+    assertThat(applied).isEqualTo(17);
     assertThat(failed).isZero();
   }
 

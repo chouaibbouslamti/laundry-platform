@@ -21,6 +21,11 @@ spring:
     locations: classpath:db/migration
     validate-on-migrate: true
 
+  servlet:
+    multipart:
+      max-file-size: 3MB
+      max-request-size: 20MB
+
 server:
   port: ${SERVER_PORT:8080}
   error:

@@ -47,8 +47,23 @@ public class SecurityConfig {
                     "/api/auth/login",
                     "/api/auth/register")
                 .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/providers", "/api/providers/**")
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/providers",
+                    "/api/providers/**",
+                    "/api/feed",
+                    "/api/feed/**",
+                    "/api/posts/images/**",
+                    "/api/posts/*/comments")
                 .permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/requests")
+                .authenticated()
+                .requestMatchers("/api/requests/**")
+                .authenticated()
+                .requestMatchers("/api/provider/requests/**")
+                .authenticated()
+                .requestMatchers("/api/pickups/**")
+                .authenticated()
                 .anyRequest()
                 .authenticated())
         .exceptionHandling(exceptions ->

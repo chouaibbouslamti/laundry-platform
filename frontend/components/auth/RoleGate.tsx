@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { isAdminRole, landingForRoles } from '@/lib/roles';
 
 interface RoleGateProps {
-  require: 'admin' | 'provider';
+  require: 'admin' | 'provider' | 'customer';
   title: string;
   children: ReactNode;
 }
@@ -39,7 +39,11 @@ export default function RoleGate({ require, title, children }: RoleGateProps) {
   }
 
   const allowed =
-    require === 'admin' ? user.roles.some(isAdminRole) : user.roles.includes('PROVIDER');
+    require === 'admin'
+      ? user.roles.some(isAdminRole)
+      : require === 'provider'
+        ? user.roles.includes('PROVIDER')
+        : user.roles.includes('CUSTOMER');
 
   if (!allowed) {
     return (

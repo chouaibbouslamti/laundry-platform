@@ -2,6 +2,7 @@ package com.laundry.shared.web;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Port implemented by the identity module so the security filter chain can resolve opaque Bearer
@@ -20,5 +21,6 @@ public interface TokenAuthenticator {
   /**
    * Authenticated token principal. {@code tokenHash} is the stored SHA-256 hash of the raw token.
    */
-  record TokenPrincipal(String tokenHash, List<String> roles) {}
+  record TokenPrincipal(
+      String tokenHash, UUID userId, String email, String displayName, List<String> roles) {}
 }
