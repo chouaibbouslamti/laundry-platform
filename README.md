@@ -21,39 +21,39 @@ project: every step is explained in [`docs/learning/`](docs/learning/README.md).
 
 **Full-stack implementation complete** - All backend and frontend features implemented and working.
 
-|| Component | Status | Description |
-||---|---|---|
-|| **Backend API** | ✅ Complete | Spring Boot 4.2, 18 Flyway migrations, 118 tests, all CRUD endpoints implemented |
-|| **Frontend Web** | ✅ Complete | Next.js 14 PWA, 18 static pages, React 18, Tailwind CSS 3.4 |
-|| **Authentication** | ✅ Complete | Email/password auth, 6 roles (CUSTOMER, PROVIDER, 4 admin roles), session tokens |
-|| **Provider System** | ✅ Complete | Profiles, service offerings, posts with photos, public feed, comments, stars |
-|| **Client Requests** | ✅ Complete | Request creation, provider quotes, accept/decline, pickup functionality |
-|| **Database** | ✅ Complete | PostgreSQL 18 + PostGIS, 50+ tables, 18 migrations |
-|| **CI/CD** | ✅ Complete | Jenkins pipeline with Node.js 26.15.1, builds both backend and frontend Docker images |
+| Component | Status | Description |
+|---|---|---|
+| **Backend API** | ✅ Complete | Spring Boot 4.2, 18 Flyway migrations, 118 tests, all CRUD endpoints implemented |
+| **Frontend Web** | ✅ Complete | Next.js 14 PWA, 18 static pages, React 18, Tailwind CSS 3.4 |
+| **Authentication** | ✅ Complete | Email/password auth, 6 roles (CUSTOMER, PROVIDER, 4 admin roles), session tokens |
+| **Provider System** | ✅ Complete | Profiles, service offerings, posts with photos, public feed, comments, stars |
+| **Client Requests** | ✅ Complete | Request creation, provider quotes, accept/decline, pickup functionality |
+| **Database** | ✅ Complete | PostgreSQL 18 + PostGIS, 50+ tables, 18 migrations |
+| **CI/CD** | ✅ Complete | Jenkins pipeline with Node.js 26.15.1, builds both backend and frontend Docker images |
 
 ### Backend Implementation (Steps 1-7)
 
-|| Step | What was built |
-||---|---|
-|| 1 | Monorepo skeleton, Maven + Spring Boot 4.2 + Spring Modulith backend, 10 module placeholders with enforced boundaries |
-|| 2 | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), Jenkins Pipeline |
-|| 3 | Canonical state catalogue and five pure Java state machines (request, quotation, order, transport leg, custody revision) |
-|| 4 | Database foundation: PostgreSQL 18 + PostGIS, 18 Flyway migrations with 50+ module-prefixed tables, Spring JDBC persistence |
-|| 5 | Exact money and ledger: `Money`/`CurrencyCode` value types, versioned commission policy, double-entry ledger (118 tests) |
-|| 6 | Identity, security and durable events: `currentActor()` / `requireRole()`, session tokens, idempotency keys |
-|| 7 | Provider registration & catalog: profiles, service offerings, quotations, order creation, custody dual-confirmation |
+| Step | What was built |
+|---|---|
+| 1 | Monorepo skeleton, Maven + Spring Boot 4.2 + Spring Modulith backend, 10 module placeholders with enforced boundaries |
+| 2 | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), Jenkins Pipeline |
+| 3 | Canonical state catalogue and five pure Java state machines (request, quotation, order, transport leg, custody revision) |
+| 4 | Database foundation: PostgreSQL 18 + PostGIS, 18 Flyway migrations with 50+ module-prefixed tables, Spring JDBC persistence |
+| 5 | Exact money and ledger: `Money`/`CurrencyCode` value types, versioned commission policy, double-entry ledger (118 tests) |
+| 6 | Identity, security and durable events: `currentActor()` / `requireRole()`, session tokens, idempotency keys |
+| 7 | Provider registration & catalog: profiles, service offerings, quotations, order creation, custody dual-confirmation |
 
 ### Frontend Implementation (Phase 2)
 
-|| Feature | Status |
-||---|---|
-|| Authentication | ✅ Login/register pages, role-based redirects, session management |
-|| Provider Discovery | ✅ City search, geolocation, map view, provider cards |
-|| Provider Dashboard | ✅ Profile management, post creation/editing/deletion, service offerings |
-|| Public Feed | ✅ Provider announcements with photos, comments, Clean stars |
-|| Client Dashboard | ✅ Request creation, my requests view, quote acceptance/decline |
-|| Admin Console | ✅ Verification queue, disputes, ledger, audit log |
-|| PWA Features | ✅ Manifest, service worker, icons, offline support |
+| Feature | Status |
+|---|---|
+| Authentication | ✅ Login/register pages, role-based redirects, session management |
+| Provider Discovery | ✅ City search, geolocation, map view, provider cards |
+| Provider Dashboard | ✅ Profile management, post creation/editing/deletion, service offerings |
+| Public Feed | ✅ Provider announcements with photos, comments, Clean stars |
+| Client Dashboard | ✅ Request creation, my requests view, quote acceptance/decline |
+| Admin Console | ✅ Verification queue, disputes, ledger, audit log |
+| PWA Features | ✅ Manifest, service worker, icons, offline support |
 
 The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/README.md).
 
@@ -201,28 +201,28 @@ The local Jenkins is a learning/demo instance (security off, root + Docker socke
 
 ## Documentation map
 
-|| Document | What it is for |
-||---|---|
-|| [docs/learning/README.md](docs/learning/README.md) | Index of the step-by-step learning guides, commands cheat sheet, planned steps |
-|| [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1 explained: Maven, Spring Boot, Spring Modulith, the module map, tests |
-|| [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
-|| [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3 explained: state machines, immutable aggregates, JUnit 5, property-based testing with jqwik |
-|| [docs/learning/04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) | Step 4 explained: PostgreSQL/PostGIS, Flyway, SQL schema, constraints, partial indexes, triggers, JDBC, transactions, locks, Testcontainers, Jenkins database smoke test |
-|| [docs/learning/05-money-and-ledger.md](docs/learning/05-money-and-ledger.md) | Step 5 explained: BigDecimal money value objects, double-entry bookkeeping, cash-first commission receivable, versioned policy and immutable snapshots, same-transaction Spring events, deferred constraint trigger, jqwik zero-sum property tests |
-|| [docs/data-model.md](docs/data-model.md) | Reference for every table, constraint, trigger, index and seeded default policy |
-|| [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for request, quotation, order, transport leg and inventory revision |
-|| [docs/adr/015-state-catalogue-and-pure-state-machines.md](docs/adr/015-state-catalogue-and-pure-state-machines.md) | Why the catalogue takes these positions (holds as flags, no auto-completion, adopted edges) |
-|| [docs/adr/016-sql-first-persistence-and-testcontainers.md](docs/adr/016-sql-first-persistence-and-testcontainers.md) | Why Spring JDBC + `JdbcClient` + Flyway + Testcontainers instead of JPA/Hibernate or an in-memory test database |
-|| [docs/adr/017-module-owned-tables-and-database-invariants.md](docs/adr/017-module-owned-tables-and-database-invariants.md) | Why tables are module-prefixed, cross-module references are opaque UUIDs, and invariants live in constraints and triggers |
-|| [docs/adr/018-exact-money-and-double-entry-ledger.md](docs/adr/018-exact-money-and-double-entry-ledger.md) | Why money is a `BigDecimal` value object, commission terms are snapshotted at order creation, cash-first books a receivable not earnings, and the ledger balance rule lives in Java and a deferred database trigger |
-|| [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
-|| [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
-|| [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |
-|| [docs/adr/001-modular-monolith.md](docs/adr/001-modular-monolith.md) | Why one deployable with enforced module boundaries |
-|| [docs/adr/002-java-25-spring-boot-4.md](docs/adr/002-java-25-spring-boot-4.md) | Why Java 25 LTS and Spring Boot 4.2 (and not 3.5) |
-|| [docs/adr/012-maven-build-tool.md](docs/adr/012-maven-build-tool.md) | Why the backend uses Maven instead of the plan's Gradle tooling |
-|| [docs/adr/013-jenkins-ci-cd.md](docs/adr/013-jenkins-ci-cd.md) | Why CI/CD uses Jenkins with a `Jenkinsfile` instead of GitHub Actions |
-|| [docs/adr/014-local-object-storage-seaweedfs.md](docs/adr/014-local-object-storage-seaweedfs.md) | Why local object storage uses SeaweedFS instead of MinIO |
+| Document | What it is for |
+|---|---|
+| [docs/learning/README.md](docs/learning/README.md) | Index of the step-by-step learning guides, commands cheat sheet, planned steps |
+| [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1 explained: Maven, Spring Boot, Spring Modulith, the module map, tests |
+| [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
+| [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3 explained: state machines, immutable aggregates, JUnit 5, property-based testing with jqwik |
+| [docs/learning/04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) | Step 4 explained: PostgreSQL/PostGIS, Flyway, SQL schema, constraints, partial indexes, triggers, JDBC, transactions, locks, Testcontainers, Jenkins database smoke test |
+| [docs/learning/05-money-and-ledger.md](docs/learning/05-money-and-ledger.md) | Step 5 explained: BigDecimal money value objects, double-entry bookkeeping, cash-first commission receivable, versioned policy and immutable snapshots, same-transaction Spring events, deferred constraint trigger, jqwik zero-sum property tests |
+| [docs/data-model.md](docs/data-model.md) | Reference for every table, constraint, trigger, index and seeded default policy |
+| [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for request, quotation, order, transport leg and inventory revision |
+| [docs/adr/015-state-catalogue-and-pure-state-machines.md](docs/adr/015-state-catalogue-and-pure-state-machines.md) | Why the catalogue takes these positions (holds as flags, no auto-completion, adopted edges) |
+| [docs/adr/016-sql-first-persistence-and-testcontainers.md](docs/adr/016-sql-first-persistence-and-testcontainers.md) | Why Spring JDBC + `JdbcClient` + Flyway + Testcontainers instead of JPA/Hibernate or an in-memory test database |
+| [docs/adr/017-module-owned-tables-and-database-invariants.md](docs/adr/017-module-owned-tables-and-database-invariants.md) | Why tables are module-prefixed, cross-module references are opaque UUIDs, and invariants live in constraints and triggers |
+| [docs/adr/018-exact-money-and-double-entry-ledger.md](docs/adr/018-exact-money-and-double-entry-ledger.md) | Why money is a `BigDecimal` value object, commission terms are snapshotted at order creation, cash-first books a receivable not earnings, and the ledger balance rule lives in Java and a deferred database trigger |
+| [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
+| [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
+| [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |
+| [docs/adr/001-modular-monolith.md](docs/adr/001-modular-monolith.md) | Why one deployable with enforced module boundaries |
+| [docs/adr/002-java-25-spring-boot-4.md](docs/adr/002-java-25-spring-boot-4.md) | Why Java 25 LTS and Spring Boot 4.2 (and not 3.5) |
+| [docs/adr/012-maven-build-tool.md](docs/adr/012-maven-build-tool.md) | Why the backend uses Maven instead of the plan's Gradle tooling |
+| [docs/adr/013-jenkins-ci-cd.md](docs/adr/013-jenkins-ci-cd.md) | Why CI/CD uses Jenkins with a `Jenkinsfile` instead of GitHub Actions |
+| [docs/adr/014-local-object-storage-seaweedfs.md](docs/adr/014-local-object-storage-seaweedfs.md) | Why local object storage uses SeaweedFS instead of MinIO |
 
 ---
 
