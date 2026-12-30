@@ -1,7 +1,11 @@
 // Service Worker for offline shell caching
-const CACHE_NAME = 'laundry-platform-v1';
+const CACHE_NAME = 'laundry-platform-v4';
 const OFFLINE_ASSETS = [
   '/',
+  '/login/',
+  '/register/',
+  '/providers/',
+  '/background.jpg',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',

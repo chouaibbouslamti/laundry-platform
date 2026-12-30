@@ -1,3 +1,141 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* Platform background image (public/background.jpg) */
+  --platform-bg: url('/background.jpg');
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background-color: #050d12;
+}
+
+/* Fixed, full-viewport background layer. Sits behind all content. */
+.platform-background {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  background-image: var(--platform-bg);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Subtle scrim so text and forms stay readable over the grainy texture. */
+.platform-background::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 13, 18, 0.35) 0%,
+    rgba(5, 13, 18, 0.1) 45%,
+    rgba(5, 13, 18, 0.4) 100%
+  );
+  pointer-events: none;
+}
+
+/* Leaflet map integration */
+.leaflet-container {
+  z-index: 0;
+  background: #0a1c26;
+  font: inherit;
+}
+
+.leaflet-container a {
+  color: #7dd3fc;
+}
+
+.provider-pin-wrapper,
+.user-pin-wrapper,
+.pick-pin-wrapper {
+  background: transparent;
+  border: 0;
+}
+
+.provider-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -115%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(8, 47, 73, 0.94);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+  transition: transform 120ms ease, background 120ms ease;
+}
+
+.provider-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  background: rgba(8, 47, 73, 0.94);
+  border-right: 1px solid rgba(56, 189, 248, 0.55);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.55);
+}
+
+.provider-pin-selected {
+  background: linear-gradient(135deg, #0ea5e9, #2563eb);
+  border-color: #bae6fd;
+  color: #ffffff;
+  transform: translate(-50%, -115%) scale(1.08);
+}
+
+.provider-pin-selected::after {
+  background: #2563eb;
+  border-color: #bae6fd;
+}
+
+.user-pin {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #38bdf8;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.25), 0 4px 10px rgba(0, 0, 0, 0.4);
+}
+
+.pick-pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -22px 0 0 -14px;
+  transform: rotate(-45deg);
+  border-radius: 50% 50% 50% 0;
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  border: 2px solid #e0f2fe;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.pick-pin span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 999px;
+  background: #f8fafc;
+}

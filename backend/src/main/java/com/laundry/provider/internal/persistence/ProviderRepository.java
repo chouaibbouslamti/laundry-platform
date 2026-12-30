@@ -61,6 +61,150 @@ public class ProviderRepository {
         .single();
   }
 
+  /**
+   * Insert a DRAFT provider profile from a signup, including phone, address and the pinned map
+   * location (longitude/latitude in WGS84).
+   */
+  @Transactional
+  public UUID createDraftProfile(
+      UUID userId,
+      String businessName,
+      String phone,
+      String city,
+      String addressLine,
+      double latitude,
+      double longitude) {
+    return jdbc.sql(
+            "INSERT INTO provider_profiles"
+                + " (user_id, business_name, phone, city, address_line, location, status,"
+                + "  is_listable)"
+                + " VALUES (:userId, :businessName, :phone, :city, :addressLine,"
+                + "  ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, 'DRAFT', false)"
+                + " RETURNING id")
+        .param("userId", userId)
+        .param("businessName", businessName)
+        .param("phone", phone)
+        .param("city", city)
+        .param("addressLine", addressLine)
+        .param("lat", latitude)
+        .param("lng", longitude)
+        .query(UUID.class)
+        .single();
+  }
+
+  /**
+   * Public discovery search: only VERIFIED + listable providers. Optional city prefix filter
+   * (case-insensitive) and optional proximity filter ordered by distance from (lat, lng).
+   */
+  @Transactional(readOnly = true)
+  public List<ProviderSearchRow> searchListable(
+      String city, Double latitude, Double longitude, double radiusKm, int limit) {
+    boolean hasGeo = latitude != null && longitude != null;
+    StringBuilder sql =
+        new StringBuilder(
+            "SELECT p.id, p.business_name, p.description, p.city, p.address_line,"
+                + " CASE WHEN p.location IS NULL THEN NULL"
+                + "      ELSE ST_Y(p.location::geometry) END AS latitude,"
+                + " CASE WHEN p.location IS NULL THEN NULL"
+                + "      ELSE ST_X(p.location::geometry) END AS longitude");
+    if (hasGeo) {
+      sql.append(
+          ", ST_Distance(p.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)"
+              + " / 1000.0 AS distance_km");
+    } else {
+      sql.append(", NULL::double precision AS distance_km");
+    }
+    sql.append(" FROM provider_profiles p WHERE p.is_listable = true AND p.status = 'VERIFIED'");
+    if (city != null) {
+      sql.append(" AND lower(p.city) LIKE lower(:city) || '%'");
+    }
+    if (hasGeo) {
+      sql.append(
+          " AND p.location IS NOT NULL"
+              + " AND ST_DWithin(p.location,"
+              + "   ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)");
+    }
+    if (hasGeo) {
+      sql.append(" ORDER BY distance_km ASC NULLS LAST, p.business_name ASC");
+    } else {
+      sql.append(" ORDER BY p.business_name ASC");
+    }
+    sql.append(" LIMIT :limit");
+
+    var spec = jdbc.sql(sql.toString()).param("limit", limit);
+    if (city != null) {
+      spec = spec.param("city", city);
+    }
+    if (hasGeo) {
+      spec =
+          spec.param("lng", longitude)
+              .param("lat", latitude)
+              .param("radiusMeters", radiusKm * 1000.0);
+    }
+    return spec.query((rs, rowNum) ->
+            new ProviderSearchRow(
+                rs.getObject("id", UUID.class),
+                rs.getString("business_name"),
+                rs.getString("description"),
+                rs.getString("city"),
+                rs.getString("address_line"),
+                rs.getObject("latitude", Double.class),
+                rs.getObject("longitude", Double.class),
+                rs.getObject("distance_km", Double.class)))
+        .list();
+  }
+
+  /** Distinct cities that currently have at least one listable provider. */
+  @Transactional(readOnly = true)
+  public List<String> findListableCities() {
+    return jdbc.sql(
+            "SELECT DISTINCT city FROM provider_profiles"
+                + " WHERE is_listable = true AND status = 'VERIFIED'"
+                + " ORDER BY city ASC")
+        .query(String.class)
+        .list();
+  }
+
+  /** Minimum active price per service type for the given providers (for discovery cards). */
+  @Transactional(readOnly = true)
+  public List<ProviderOfferingSummary> findOfferingSummaries(List<UUID> providerIds) {
+    if (providerIds.isEmpty()) {
+      return List.of();
+    }
+    StringBuilder placeholders = new StringBuilder();
+    for (int i = 0; i < providerIds.size(); i++) {
+      if (i > 0) {
+        placeholders.append(", ");
+      }
+      placeholders.append(":id").append(i);
+    }
+    String sql =
+        "SELECT o.provider_id, st.code AS service_code, st.name_fr AS service_name,"
+            + " MIN(o.base_price) AS starting_price, MIN(o.currency) AS currency"
+            + " FROM provider_offerings o"
+            + " JOIN provider_service_types st ON st.id = o.service_type_id"
+            + " WHERE o.active = true AND o.provider_id IN ("
+            + placeholders
+            + ")"
+            + " GROUP BY o.provider_id, st.code, st.name_fr"
+            + " ORDER BY o.provider_id, st.code";
+    var spec = jdbc.sql(sql);
+    for (int i = 0; i < providerIds.size(); i++) {
+      spec = spec.param("id" + i, providerIds.get(i));
+    }
+    return spec.query(
+            (rs, rowNum) -> {
+              String currency = rs.getString("currency");
+              return new ProviderOfferingSummary(
+                  rs.getObject("provider_id", UUID.class),
+                  rs.getString("service_code"),
+                  rs.getString("service_name"),
+                  rs.getBigDecimal("starting_price"),
+                  currency == null ? null : currency.trim());
+            })
+        .list();
+  }
+
   @Transactional(readOnly = true)
   public Optional<ProviderProfileRecord> findById(UUID id) {
     return jdbc.sql("SELECT " + COLUMNS + " FROM provider_profiles WHERE id = :id")

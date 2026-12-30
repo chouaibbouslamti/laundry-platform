@@ -1,6 +1,9 @@
 package com.laundry.identity.internal.persistence;
 
 import com.laundry.shared.ConcurrentUpdateException;
+import java.sql.Array;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +20,12 @@ public class UserRepository {
   private static final String COLUMNS =
       "id, phone, email, display_name, is_active, version, created_at, updated_at, token_hash, password_hash";
 
+  private static final String SELECT_COLUMNS =
+      "u.id, u.phone, u.email, u.display_name, u.is_active, u.version, u.created_at, u.updated_at,"
+          + " u.token_hash, u.password_hash,"
+          + " COALESCE((SELECT array_agg(r.role ORDER BY r.role)"
+          + "   FROM identity_user_roles r WHERE r.user_id = u.id), ARRAY[]::text[]) AS roles";
+
   private static final RowMapper<UserRecord> ROW_MAPPER =
       (rs, rowNum) ->
           new UserRecord(
@@ -30,7 +39,22 @@ public class UserRepository {
               rs.getObject("updated_at", OffsetDateTime.class),
               rs.getString("token_hash"),
               rs.getString("password_hash"),
-              List.of()); // roles are resolved from identity_user_roles
+              List.of());
+
+  private static final RowMapper<UserRecord> ROW_MAPPER_WITH_ROLES =
+      (rs, rowNum) ->
+          new UserRecord(
+              rs.getObject("id", UUID.class),
+              rs.getString("phone"),
+              rs.getString("email"),
+              rs.getString("display_name"),
+              rs.getBoolean("is_active"),
+              rs.getLong("version"),
+              rs.getObject("created_at", OffsetDateTime.class),
+              rs.getObject("updated_at", OffsetDateTime.class),
+              rs.getString("token_hash"),
+              rs.getString("password_hash"),
+              roles(rs));
 
   private final JdbcClient jdbc;
 
@@ -38,7 +62,19 @@ public class UserRepository {
     this.jdbc = jdbc;
   }
 
-  /** Insert a new user in ACTIVE state. */
+  private static List<String> roles(ResultSet rs) throws SQLException {
+    Array array = rs.getArray("roles");
+    if (array == null) {
+      return List.of();
+    }
+    Object value = array.getArray();
+    if (value instanceof String[] values) {
+      return List.of(values);
+    }
+    return List.of();
+  }
+
+  /** Insert a new user in ACTIVE state. Roles are empty until {@link #assignRole} is called. */
   @Transactional
   public UserRecord create(String phone, String email, String displayName, String passwordHash) {
     return jdbc.sql(
@@ -56,25 +92,37 @@ public class UserRepository {
 
   @Transactional(readOnly = true)
   public Optional<UserRecord> findById(UUID id) {
-    return jdbc.sql("SELECT " + COLUMNS + " FROM identity_users WHERE id = :id")
+    return jdbc.sql("SELECT " + SELECT_COLUMNS + " FROM identity_users u WHERE u.id = :id")
         .param("id", id)
-        .query(ROW_MAPPER)
+        .query(ROW_MAPPER_WITH_ROLES)
         .optional();
   }
 
   @Transactional(readOnly = true)
   public Optional<UserRecord> findByTokenHash(String tokenHash) {
-    return jdbc.sql("SELECT " + COLUMNS + " FROM identity_users WHERE token_hash = :token")
+    return jdbc.sql(
+            "SELECT " + SELECT_COLUMNS + " FROM identity_users u WHERE u.token_hash = :token")
         .param("token", tokenHash)
-        .query(ROW_MAPPER)
+        .query(ROW_MAPPER_WITH_ROLES)
         .optional();
   }
 
   @Transactional(readOnly = true)
   public Optional<UserRecord> findByEmail(String email) {
-    return jdbc.sql("SELECT " + COLUMNS + " FROM identity_users WHERE lower(email) = lower(:email)")
+    return jdbc.sql(
+            "SELECT "
+                + SELECT_COLUMNS
+                + " FROM identity_users u WHERE lower(u.email) = lower(:email)")
         .param("email", email)
-        .query(ROW_MAPPER)
+        .query(ROW_MAPPER_WITH_ROLES)
+        .optional();
+  }
+
+  @Transactional(readOnly = true)
+  public Optional<UserRecord> findByPhone(String phone) {
+    return jdbc.sql("SELECT " + SELECT_COLUMNS + " FROM identity_users u WHERE u.phone = :phone")
+        .param("phone", phone)
+        .query(ROW_MAPPER_WITH_ROLES)
         .optional();
   }
 

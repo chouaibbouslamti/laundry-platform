@@ -5,4 +5,9 @@ import java.util.UUID;
 
 /** Response DTO for authentication endpoints. */
 public record AuthResponse(
-    UUID userId, String email, String displayName, List<String> roles, String sessionToken) {}
+    UUID userId,
+    String email,
+    String phone,
+    String displayName,
+    List<String> roles,
+    String sessionToken) {}

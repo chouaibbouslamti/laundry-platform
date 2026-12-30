@@ -2,8 +2,10 @@ package com.laundry.provider.internal.app;
 
 import com.laundry.provider.internal.persistence.ProviderOfferingRecord;
 import com.laundry.provider.internal.persistence.ProviderOfferingRepository;
+import com.laundry.provider.internal.persistence.ProviderOfferingSummary;
 import com.laundry.provider.internal.persistence.ProviderProfileRecord;
 import com.laundry.provider.internal.persistence.ProviderRepository;
+import com.laundry.provider.internal.persistence.ProviderSearchRow;
 import com.laundry.shared.ForbiddenException;
 import java.util.List;
 import java.util.UUID;
@@ -15,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
  * provider profile in DRAFT status - requireVerification(): move profile from DRAFT →
  * PENDING_VERIFICATION - setListable(): mark profile as listable (requires VERIFIED status) -
  * getProfile(): retrieve a provider profile - findListableProviders(): find providers by city
- * (catalog search) - findOffering(): find a specific offering by provider + category + service
+ * (catalog search) - findOffering(): find a specific offering by provider + category + service -
+ * searchListableProviders(): discovery search by city and/or proximity (lat/lng + radius)
  *
  * <p>All methods are transactional so the actor cannot change mid-request.
  */
@@ -64,6 +67,25 @@ public class ProviderService {
   @Transactional(readOnly = true)
   public List<ProviderProfileRecord> findListableProviders(String city) {
     return providers.findListableProviders(city);
+  }
+
+  /** Discovery search: city prefix filter and/or proximity to a client location. */
+  @Transactional(readOnly = true)
+  public List<ProviderSearchRow> searchListableProviders(
+      String city, Double latitude, Double longitude, double radiusKm, int limit) {
+    return providers.searchListable(city, latitude, longitude, radiusKm, limit);
+  }
+
+  /** Cities that have at least one listable provider. */
+  @Transactional(readOnly = true)
+  public List<String> listableCities() {
+    return providers.findListableCities();
+  }
+
+  /** Starting prices per service type for the given listable providers. */
+  @Transactional(readOnly = true)
+  public List<ProviderOfferingSummary> offeringSummaries(List<UUID> providerIds) {
+    return providers.findOfferingSummaries(providerIds);
   }
 
   /** Remove the provider from the public catalog without changing its verification status. */

@@ -179,7 +179,7 @@ class SchemaIntegrationTest extends PostgresTestSupport {
     int failed =
         querySingle(
             "SELECT count(*)::int FROM flyway_schema_history WHERE NOT success", Integer.class);
-    assertThat(applied).isEqualTo(11);
+    assertThat(applied).isEqualTo(13);
     assertThat(failed).isZero();
   }
 
@@ -216,7 +216,8 @@ class SchemaIntegrationTest extends PostgresTestSupport {
   void uuidv7IsTheDefaultForNewRows() throws SQLException {
     UUID userId =
         querySingle(
-            "INSERT INTO identity_users (email, display_name) VALUES (?, 'Yassine') RETURNING id",
+            "INSERT INTO identity_users (email, display_name, password_hash)"
+                + " VALUES (?, 'Yassine', 'test-hash') RETURNING id",
             UUID.class,
             "yassine-" + UUID.randomUUID() + "@example.ma");
     UUID outboxId =

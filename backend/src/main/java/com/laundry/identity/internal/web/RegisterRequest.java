@@ -7,6 +7,9 @@ public record RegisterRequest(
     String phone,
     String displayName,
     String role,
+    String businessName,
+    Double latitude,
+    Double longitude,
     AddressDto address) {
 
   public record AddressDto(
