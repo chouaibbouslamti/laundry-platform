@@ -1,7 +1,8 @@
 # Jenkins controller with the tools our Jenkinsfile needs on the build agent.
 # JDK 25 comes from the base image; git, curl and unzip let the Maven Wrapper
 # run; the Docker CLI talks to the Docker socket mounted by compose.yaml, and
-# the buildx plugin enables BuildKit for `docker build`.
+# the buildx plugin enables BuildKit for `docker build`. Node.js 26+ is required
+# for the Next.js frontend build stages (added in Phase 2).
 #
 # buildx is copied from Docker's official binary image (pinned by digest) so
 # the image needs no GitHub download at build time. It is buildx 0.39.1.
@@ -10,7 +11,6 @@ FROM docker/buildx-bin@sha256:65035f720fc63f266620394a62edcde2318b3611ceb50b77af
 FROM jenkins/jenkins:lts-jdk25
 
 ARG DOCKER_CLI_VERSION=29.9.3
-# Node.js from the official Linux x64 distribution; matches the frontend build toolchain.
 ARG NODE_VERSION=26.15.1
 
 USER root
