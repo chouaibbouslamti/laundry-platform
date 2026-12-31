@@ -1,12 +1,6 @@
 [build]
-builder = "NIXPACKS"
-
-[build.env]
-JAVA_VERSION = "25"
-
-[build.config]
-buildCommand = "cd backend && ./mvnw clean package -DskipTests"
-startCommand = "java -jar backend/target/laundry-backend-*.jar"
+builder = "DOCKERFILE"
+dockerfilePath = "backend/Dockerfile.railway"
 
 [deploy]
 healthcheckPath = "/actuator/health"
