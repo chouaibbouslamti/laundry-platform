@@ -5,55 +5,60 @@ price, verify the items together, track processing and confirm the return. The p
 value is **verifiable custody** — who held which items, in what condition, from collection
 to return.
 
-This repository is the step-by-step build of the architecture and delivery plan
-(*Laundry Marketplace: Architecture and Delivery Plan*, Dec 2026). It is also a learning
-project: every step is explained in [`docs/learning/`](docs/learning/README.md).
+This repository contains the full-stack implementation of the architecture and delivery
+plan (*Laundry Marketplace: Architecture and Delivery Plan*, Dec 2026): a Spring Boot 4.2
+modular-monolith backend and a Next.js 14 installable PWA frontend. Every backend step is
+explained in [`docs/learning/`](docs/learning/README.md).
 
 > The earlier `laundry-marketplace/` scaffold (Maven, Thymeleaf, MongoDB) is a separate,
 > unrelated project. This repository is the clean implementation of the audited plan:
-> Spring Boot 4.2, Spring Modulith, PostgreSQL 18 + PostGIS, Next.js web clients, with
-> the backend built by **Maven** (a deliberate switch from the plan's Gradle tooling
-> choice — see [ADR 012](docs/adr/012-maven-build-tool.md)).
+> Spring Boot 4.2, Spring Modulith, PostgreSQL 18 + PostGIS, Next.js web client, with the
+> backend built by **Maven** (a deliberate switch from the plan's Gradle tooling choice —
+> see [ADR 012](docs/adr/012-maven-build-tool.md)).
 
 ---
 
 ## Status
 
-**Full-stack implementation complete** - All backend and frontend features implemented and working.
+**Full-stack implementation complete through the provider-posts, client-requests/quotes
+and pickup-API slices.**
 
 | Component | Status | Description |
 |---|---|---|
-| **Backend API** | ✅ Complete | Spring Boot 4.2, 18 Flyway migrations, 118 tests, all CRUD endpoints implemented |
-| **Frontend Web** | ✅ Complete | Next.js 14 PWA, 18 static pages, React 18, Tailwind CSS 3.4 |
-| **Authentication** | ✅ Complete | Email/password auth, 6 roles (CUSTOMER, PROVIDER, 4 admin roles), session tokens |
-| **Provider System** | ✅ Complete | Profiles, service offerings, posts with photos, public feed, comments, stars |
-| **Client Requests** | ✅ Complete | Request creation, provider quotes, accept/decline, pickup functionality |
-| **Database** | ✅ Complete | PostgreSQL 18 + PostGIS, 50+ tables, 18 migrations |
-| **CI/CD** | ✅ Complete | Jenkins pipeline with Node.js 26.15.1, builds both backend and frontend Docker images |
+| **Backend API** | ✅ Complete | Spring Boot 4.2 (Java 25), 17 Flyway migrations, 57 tables, 118 tests, REST API for auth, providers, posts, requests, quotes and pickups |
+| **Frontend Web** | ✅ Complete | Next.js 14 PWA with static export, 15 routes (+ 404), React 18, Tailwind CSS 3.4, Leaflet maps |
+| **Authentication** | ✅ Complete | Email/password login + registration, 6 roles (`CUSTOMER`, `PROVIDER`, 4 admin roles), Bearer session tokens |
+| **Provider Posts** | ✅ Complete | Provider announcements with services/prices, location, pickup flag, photos stored in PostgreSQL, comments, and Clean stars; public feed and provider profile pages |
+| **Client Requests & Quotes** | ✅ Complete | Client wash requests (item count auto-switches to kg above 20), provider discovery of nearby open requests, quote submission with profile delivery pricing, client accept/decline |
+| **Pickup Evidence API** | ✅ Backend API | V018 pickup records with photo evidence, client confirmation / adjustment request, provider accept/reject, admin dispute resolution (frontend pickup modals and scheduled 2-hour auto-lock still pending) |
+| **Database** | ✅ Complete | PostgreSQL 18 + PostGIS, 17 Flyway migrations (V001–V018, no V012), 57 migration-created tables |
+| **CI/CD** | ✅ Complete | Jenkins Declarative Pipeline with Node.js 26.15.1, backend/frontend builds, artifacts and Docker image smoke tests |
 
-### Backend Implementation (Steps 1-7)
+### Backend implementation
 
 | Step | What was built |
 |---|---|
 | 1 | Monorepo skeleton, Maven + Spring Boot 4.2 + Spring Modulith backend, 10 module placeholders with enforced boundaries |
 | 2 | Developer workflow: Spotless + Error Prone build gates, local Compose stack (PostgreSQL 18 + PostGIS, SeaweedFS S3, Mailpit), Jenkins Pipeline |
 | 3 | Canonical state catalogue and five pure Java state machines (request, quotation, order, transport leg, custody revision) |
-| 4 | Database foundation: PostgreSQL 18 + PostGIS, 18 Flyway migrations with 50+ module-prefixed tables, Spring JDBC persistence |
-| 5 | Exact money and ledger: `Money`/`CurrencyCode` value types, versioned commission policy, double-entry ledger (118 tests) |
-| 6 | Identity, security and durable events: `currentActor()` / `requireRole()`, session tokens, idempotency keys |
+| 4 | Database foundation: PostgreSQL 18 + PostGIS, Flyway migrations with 48 baseline module tables, Spring JDBC persistence |
+| 5 | Exact money and ledger: `Money`/`CurrencyCode` value types, versioned commission policy, double-entry ledger (118 tests total) |
+| 6 | Identity, security and durable events: `currentActor()` / `requireRole()`, password auth, Bearer session tokens, idempotency keys, `event_publication` registry |
 | 7 | Provider registration & catalog: profiles, service offerings, quotations, order creation, custody dual-confirmation |
+| 8+ | Provider posts + feed (V015/V016), client requests + quotes + delivery pricing (V017), pickup evidence API (V018) |
 
-### Frontend Implementation (Phase 2)
+### Frontend implementation
 
 | Feature | Status |
 |---|---|
-| Authentication | ✅ Login/register pages, role-based redirects, session management |
-| Provider Discovery | ✅ City search, geolocation, map view, provider cards |
-| Provider Dashboard | ✅ Profile management, post creation/editing/deletion, service offerings |
-| Public Feed | ✅ Provider announcements with photos, comments, Clean stars |
-| Client Dashboard | ✅ Request creation, my requests view, quote acceptance/decline |
-| Admin Console | ✅ Verification queue, disputes, ledger, audit log |
-| PWA Features | ✅ Manifest, service worker, icons, offline support |
+| Authentication | ✅ Login/register pages, role-based redirects, session persistence, protected routes |
+| Provider discovery | ✅ City search, geolocation, Leaflet map, provider cards and verified badges |
+| Provider dashboard | ✅ Profile summary, announcements composer (photo upload, services, pickup toggle), incoming requests + quoting tab |
+| Public feed | ✅ Provider announcements with photos, comments, Clean stars, pickup badge, link to provider profile |
+| Provider profile | ✅ `/providers/view/?id=…` profile page with posts, verified/unverified badge, stats |
+| Client requests | ✅ `/request/` request form with geocoding, my requests view, quote comparison and accept/decline |
+| Admin console | ✅ Role-gated admin routes (verification, disputes, ledger, audit views) |
+| PWA features | ✅ Manifest, service worker, icons, offline shell caching, static export |
 
 The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/README.md).
 
@@ -64,10 +69,10 @@ The roadmap of the whole build lives in [docs/learning/README.md](docs/learning/
 ```
 laundry-platform/
 ├── backend/      Spring Boot application, one package per module   (Maven, Java 25)
-├── frontend/     Next.js PWA web client                          (Next.js 14, React 18, TypeScript)
-├── infra/        local Compose stack + local Jenkins              (PostgreSQL, SeaweedFS, Mailpit)
+├── frontend/     Next.js PWA web client                            (Next.js 14, React 18, TypeScript)
+├── infra/        local Compose stack + local Jenkins               (PostgreSQL, SeaweedFS, Mailpit)
 ├── scripts/      bootstrap scripts
-├── docs/         ADRs, learning guides, diagrams, runbooks
+├── docs/         ADRs, learning guides, data model, state catalogue
 ├── Jenkinsfile   CI/CD pipeline definition (Declarative Pipeline)
 └── .env.example  names of environment variables, no values
 ```
@@ -76,12 +81,12 @@ laundry-platform/
 
 ## Quick start
 
-Prerequisites: a JDK 25 or newer (this machine has JDK 27; the build compiles at the
-Java 25 language level), Git, Docker (engine + Compose plugin), and Node.js 26+ for frontend.
+Prerequisites: JDK 25 or newer (the build compiles at the Java 25 language level), Git,
+Docker (engine + Compose plugin), and Node.js 26+ for the frontend.
 
 Maven is **not** required on your PATH — the repository ships the Maven Wrapper
-(`mvnw.cmd` on Windows, `mvnw` on macOS/Linux), which downloads and runs Maven 3.9.16
-on first use.
+(`mvnw.cmd` on Windows, `mvnw` on macOS/Linux), which downloads and runs Maven 3.9.16 on
+first use.
 
 ### Start the full stack (backend + frontend)
 
@@ -106,32 +111,39 @@ npm run dev                   # starts on http://localhost:3000
 
 Open these URLs in your browser:
 
-- **Frontend**: http://localhost:3000
-- **Backend health**: http://localhost:8080/actuator/health
-- **Mailpit UI**: http://localhost:8025
+- **Frontend**: <http://localhost:3000>
+- **Backend health**: <http://localhost:8080/actuator/health>
+- **Mailpit UI**: <http://localhost:8025>
 
 Expected health response:
+
 ```json
 {"groups":["liveness","readiness"],"status":"UP"}
 ```
 
 ### Demo accounts
 
-The application automatically seeds demo accounts with password: `Iclean2026!`
+The backend seeds demo accounts on startup (disable with `DEMO_SEED_ACCOUNTS=false`).
+Password for all accounts: `Iclean2026!`
 
-| Account Type | Email | Role |
-|--------------|-------|------|
-| Client | `client@iclean.local` | CUSTOMER |
-| Provider | `provider@iclean.local` | PROVIDER |
-| Super Admin | `admin@iclean.local` | ADMIN_SUPER_ADMIN |
-| Verifier | `verifier@iclean.local` | ADMIN_VERIFIER |
-| Support | `support@iclean.local` | ADMIN_SUPPORT |
-| Finance | `finance@iclean.local` | ADMIN_FINANCE |
+| Account type | Email | Role |
+|---|---|---|
+| Client | `client@iclean.local` | `CUSTOMER` |
+| Provider | `provider@iclean.local` | `PROVIDER` |
+| Super admin | `admin@iclean.local` | `ADMIN_SUPER_ADMIN` |
+| Verifier | `verifier@iclean.local` | `ADMIN_VERIFIER` |
+| Support | `support@iclean.local` | `ADMIN_SUPPORT` |
+| Finance | `finance@iclean.local` | `ADMIN_FINANCE` |
+
+Additional seeded provider accounts: `atlas@iclean.local`, `ocean@iclean.local`,
+`rabat@iclean.local`, `marrakech@iclean.local` (all with password `Iclean2026!`).
+Demo posts for these providers are seeded by `DemoPostSeeder`.
 
 ### Stop the application
 
 Stop the backend and frontend with `Ctrl+C` in their respective terminals.
 Stop the infrastructure:
+
 ```powershell
 docker compose -f infra/compose.yaml down
 ```
@@ -147,7 +159,7 @@ cd backend
 .\mvnw.cmd -B clean verify
 ```
 
-This produces `backend/target/laundry-backend-*.jar`.
+This produces `backend/target/laundry-backend-*.jar` and runs all 118 tests.
 
 ### Frontend
 
@@ -157,7 +169,8 @@ npm ci
 npm run build
 ```
 
-This produces static export in `frontend/out/`.
+This produces the static export in `frontend/out/`. Preview it locally with
+`npm run preview` (serves `frontend/out/` on <http://localhost:3000>).
 
 ### Docker images
 
@@ -181,14 +194,17 @@ docker compose -f infra/jenkins/compose.yaml up -d --build
 ```
 
 `Jenkinsfile` runs:
-- Backend: `./mvnw -B clean verify` (unit, property and Testcontainers integration tests)
-- Frontend: `npm ci && npm run build` (static export, smoke tests)
-- Archives both backend JAR and frontend static export
+
+- Backend: `./mvnw -B spotless:check` and `./mvnw -B clean verify` (unit, property and
+  Testcontainers integration tests; 118 tests)
+- Frontend: `npm ci && npm run build` (static export smoke checks)
+- Archives both the backend JAR and `frontend/out/**`
 - Builds both `laundry-backend` and `laundry-frontend` Docker images
-- Smoke-tests backend `/actuator/health` and frontend routes in containers
+- Smoke-tests the backend `/actuator/health` against a fresh PostgreSQL container and
+  checks that the expected frontend routes and PWA assets exist in the static export
 
 The local Jenkins is a learning/demo instance (security off, root + Docker socket) on
-`127.0.0.1:8081` only. Step-by-step setup and the stage explanations are in
+`127.0.0.1:8081` only. Step-by-step setup and stage explanations are in
 [02-developer-workflow.md](docs/learning/02-developer-workflow.md).
 
 > **On this machine:** the repository sits inside OneDrive, where `mvn clean` hit
@@ -199,30 +215,41 @@ The local Jenkins is a learning/demo instance (security off, root + Docker socke
 
 ---
 
+## Current gaps
+
+- Pickup frontend modals (provider submit-photos flow and client confirm/adjustment
+  flow) are not wired into the dashboards yet; the REST API exists and is documented in
+  [backend/README.md](backend/README.md).
+- The scheduled 2-hour pickup auto-lock is a placeholder in `PickupService`; the
+  `order_pickups` schema and repository method exist, but no timeout scan runs yet.
+- Pickup records are not yet linked back to the high-level order / inventory creation
+  flow in the booking/fulfilment modules.
+
+---
+
 ## Documentation map
 
 | Document | What it is for |
 |---|---|
-| [docs/learning/README.md](docs/learning/README.md) | Index of the step-by-step learning guides, commands cheat sheet, planned steps |
-| [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1 explained: Maven, Spring Boot, Spring Modulith, the module map, tests |
-| [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2 explained: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
-| [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3 explained: state machines, immutable aggregates, JUnit 5, property-based testing with jqwik |
-| [docs/learning/04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) | Step 4 explained: PostgreSQL/PostGIS, Flyway, SQL schema, constraints, partial indexes, triggers, JDBC, transactions, locks, Testcontainers, Jenkins database smoke test |
-| [docs/learning/05-money-and-ledger.md](docs/learning/05-money-and-ledger.md) | Step 5 explained: BigDecimal money value objects, double-entry bookkeeping, cash-first commission receivable, versioned policy and immutable snapshots, same-transaction Spring events, deferred constraint trigger, jqwik zero-sum property tests |
-| [docs/data-model.md](docs/data-model.md) | Reference for every table, constraint, trigger, index and seeded default policy |
-| [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for request, quotation, order, transport leg and inventory revision |
-| [docs/adr/015-state-catalogue-and-pure-state-machines.md](docs/adr/015-state-catalogue-and-pure-state-machines.md) | Why the catalogue takes these positions (holds as flags, no auto-completion, adopted edges) |
-| [docs/adr/016-sql-first-persistence-and-testcontainers.md](docs/adr/016-sql-first-persistence-and-testcontainers.md) | Why Spring JDBC + `JdbcClient` + Flyway + Testcontainers instead of JPA/Hibernate or an in-memory test database |
-| [docs/adr/017-module-owned-tables-and-database-invariants.md](docs/adr/017-module-owned-tables-and-database-invariants.md) | Why tables are module-prefixed, cross-module references are opaque UUIDs, and invariants live in constraints and triggers |
-| [docs/adr/018-exact-money-and-double-entry-ledger.md](docs/adr/018-exact-money-and-double-entry-ledger.md) | Why money is a `BigDecimal` value object, commission terms are snapshotted at order creation, cash-first books a receivable not earnings, and the ledger balance rule lives in Java and a deferred database trigger |
+| [backend/README.md](backend/README.md) | Backend architecture, API reference, configuration, migrations, test commands |
+| [frontend/README.md](frontend/README.md) | Frontend PWA routes, features, API client, build and Jenkins details |
+| [PROJECT-SUMMARY.md](PROJECT-SUMMARY.md) | High-level project summary, metrics, commands and demo accounts |
+| [docs/data-model.md](docs/data-model.md) | Reference for migrations, tables, constraints, triggers, indexes and seeded data |
+| [docs/state-catalogue.md](docs/state-catalogue.md) | Canonical states, commands, guards and invariants for the state machines and pickup flow |
+| [docs/learning/README.md](docs/learning/README.md) | Index of the step-by-step learning guides and command cheat sheet |
+| [docs/learning/01-foundations.md](docs/learning/01-foundations.md) | Step 1: Maven, Spring Boot, Spring Modulith, module map, tests |
+| [docs/learning/02-developer-workflow.md](docs/learning/02-developer-workflow.md) | Step 2: quality gates, Docker, Compose, bootstrap scripts, Jenkins pipeline |
+| [docs/learning/03-state-machines.md](docs/learning/03-state-machines.md) | Step 3: state machines, immutable aggregates, JUnit 5, property-based tests with jqwik |
+| [docs/learning/04-database-and-persistence.md](docs/learning/04-database-and-persistence.md) | Step 4: PostgreSQL/PostGIS, Flyway, SQL schema, constraints, JDBC, Testcontainers |
+| [docs/learning/05-money-and-ledger.md](docs/learning/05-money-and-ledger.md) | Step 5: exact money, double-entry ledger, commission snapshots, deferred balance trigger |
+| [docs/learning/07-quotation-and-order.md](docs/learning/07-quotation-and-order.md) | Step 7: provider catalog, quotation-to-order bridge, custody dual-confirmation |
+| [docs/adr/README.md](docs/adr/README.md) | Architecture decision records index (ADRs 001, 002, 012–019) |
+| [docs/adr/019-provider-posts-requests-and-pickup.md](docs/adr/019-provider-posts-requests-and-pickup.md) | Why posts, requests/quotes and pickup records live in the provider module with JSONB photo evidence |
 | [infra/README.md](infra/README.md) | Local containers: PostgreSQL/PostGIS, SeaweedFS, Mailpit, local Jenkins |
 | [scripts/README.md](scripts/README.md) | What the bootstrap scripts do |
-| [docs/adr/README.md](docs/adr/README.md) | What an ADR is, how we write them, index |
-| [docs/adr/001-modular-monolith.md](docs/adr/001-modular-monolith.md) | Why one deployable with enforced module boundaries |
-| [docs/adr/002-java-25-spring-boot-4.md](docs/adr/002-java-25-spring-boot-4.md) | Why Java 25 LTS and Spring Boot 4.2 (and not 3.5) |
-| [docs/adr/012-maven-build-tool.md](docs/adr/012-maven-build-tool.md) | Why the backend uses Maven instead of the plan's Gradle tooling |
-| [docs/adr/013-jenkins-ci-cd.md](docs/adr/013-jenkins-ci-cd.md) | Why CI/CD uses Jenkins with a `Jenkinsfile` instead of GitHub Actions |
-| [docs/adr/014-local-object-storage-seaweedfs.md](docs/adr/014-local-object-storage-seaweedfs.md) | Why local object storage uses SeaweedFS instead of MinIO |
+| [packages/README.md](packages/README.md) | Shared TypeScript packages (reserved, not yet extracted) |
+| [contracts/README.md](contracts/README.md) | Machine-readable API contracts status |
+| [apps/README.md](apps/README.md) | Reserved apps layout vs. the current `frontend/` PWA |
 
 ---
 

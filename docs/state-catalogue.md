@@ -6,6 +6,7 @@
 - **Executable form:** the transition tables in `backend/src/main/java/com/laundry/.../internal/domain/`
 - **Decisions about un-drawn tables:** [ADR 015](adr/015-state-catalogue-and-pure-state-machines.md)
 - **Learning guide:** [03-state-machines.md](learning/03-state-machines.md)
+- **Latest extension decisions:** [ADR 019](adr/019-provider-posts-requests-and-pickup.md)
 
 This is the one vocabulary the schema, API, diagrams and tests derive from. A state name means
 the same thing everywhere it appears. Holds, payment status and processing progress are **not**
@@ -241,10 +242,56 @@ Rules:
 
 ---
 
-## 6. Planned hand-offs between machines
+## 6. Pickup confirmation (`provider` module, `order_pickups`, V018)
 
-Not wired yet: application services, events and persistence arrive in later Phase 1 steps.
-This table fixes the intended direction so later code does not invent new states.
+Source: the `order_pickups` status check in `V018__order_pickups.sql` and the service
+logic in `PickupService`. Unlike the machines above, pickup transitions are implemented
+directly in the service/repository rather than a pure state-machine class.
+
+Initial state: `PROVIDER_SUBMITTED` (provider has submitted count + photo evidence).
+
+| State | Command | Next state | Meaning |
+|---|---|---|---|
+| `PROVIDER_SUBMITTED` | client confirms | `LOCKED` | client agrees with count/photos; `final_count` = client count or submitted count, `locked_at` set |
+| `PROVIDER_SUBMITTED` | client requests adjustment | `ADJUSTMENT_REQUESTED` | client supplies a different count and notes |
+| `ADJUSTMENT_REQUESTED` | provider accepts | `LOCKED` | provider agrees with the client count; `locked_at` set |
+| `ADJUSTMENT_REQUESTED` | provider rejects | `DISPUTED` | provider disputes the count; waits for admin |
+| `DISPUTED` | admin resolves | `LOCKED` | `ADMIN_SUPER_ADMIN` sets `final_count` and `damage_liability` |
+| `LOCKED` | - | - | terminal; no further changes are accepted |
+
+Rules and notes:
+
+- `LOCKED` is enforced in the service (only `PROVIDER_SUBMITTED` can be confirmed or
+  adjusted; only `ADJUSTMENT_REQUESTED` can be answered; only `DISPUTED` can be
+  resolved).
+- The schema check also allows `PROVIDER_REVIEWING`, but no current transition uses it.
+- Damage tracking fields (`damage_reported`, `damage_photos`, `damage_notes`,
+  `damage_liability` ∈ `PROVIDER`, `CLIENT`, `DISPUTED`, `SPLIT`) are stored on the
+  pickup record; the provider is expected to be liable for damage they cause, and admin
+  resolution records the final liability value.
+- A 2-hour auto-lock is intended (`OrderPickupRepository.autoLockTimeout` exists), but
+  `PickupService.autoLockTimeouts()` is currently an empty scheduled placeholder.
+
+### Related newer status vocabularies (application-level, V017)
+
+These are simple status columns maintained in `ClientRequestService` — not pure state
+machines:
+
+- `client_requests.status`: `OPEN`, `QUOTED` (after a quote is submitted), `ACCEPTED`
+  (after the client accepts a quote; other `PENDING` quotes become `WITHDRAWN`),
+  `EXPIRED`, `CANCELLED`.
+- `client_request_quotes.status`: `PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`.
+  Declining a quote sets the request back to `OPEN` when no `PENDING` quotes remain.
+- `provider_posts.pickup` is a boolean flag, not a state.
+
+---
+
+## 7. Planned hand-offs between machines
+
+The original pure machines are wired for the Step 7 catalog/booking slice; the newer
+provider-module feature slice (requests/quotes and pickup API) does not yet call these
+hand-offs. This table fixes the intended direction so later code does not invent new
+states.
 
 | Occurs in | Fact | Effect in another machine |
 |---|---|---|
@@ -264,7 +311,7 @@ versioned policy values or scheduling jobs in the application/persistence steps.
 
 ---
 
-## 7. Decisions and non-goals
+## 8. Decisions and non-goals
 
 Recorded in [ADR 015](adr/015-state-catalogue-and-pure-state-machines.md):
 

@@ -1,17 +1,21 @@
 # apps/
 
-Web clients live here. **Empty on purpose for now.**
+Reserved directory for the planned multi-app layout. **Currently empty** — the working
+web client lives in [`../frontend/`](../frontend/).
 
-| App | Who uses it | Stack | Arrives |
+The Next.js 14 PWA in `frontend/` serves every role in one installable app:
+
+- `/providers/`, `/feed/`, `/providers/view/` — public discovery, feed and provider profiles
+- `/request/`, `/quotations/`, `/order/`, `/custody/` — customer flows
+- `/provider/` — provider workspace
+- `/admin/` — admin console (role-gated)
+
+| Planned app | Who uses it | Stack | Status |
 |---|---|---|---|
-| `apps/web/` | Customers and laundry providers (one installable web app) | Next.js 16, TypeScript | Phase 2 — first vertical slice |
-| `apps/admin/` | Administrators (verifier, support, finance, super admin) | Next.js 16, TypeScript | Phase 2 |
+| `apps/web/` | Customers, laundry providers and admins (one installable PWA) | Next.js 14, TypeScript | Implemented under `frontend/` |
+| `apps/admin/` | Administrators (verifier, support, finance, super admin) | Next.js 14, TypeScript | Admin routes live under `frontend/app/admin/` |
 
-Why not yet? The trust model is proven on the backend first (Phase 1), then by a first
-vertical slice with real screens (Phase 2). Starting the front ends before the API contract
-exists would mean building against a moving target.
-
-Rules for when they arrive:
+Rules if the apps are split later:
 
 - `apps/*` may import `packages/*`; `packages/*` never imports `apps/*`.
 - `apps/web` and `apps/admin` never import each other.

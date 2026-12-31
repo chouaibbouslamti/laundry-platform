@@ -1,23 +1,26 @@
 # Data model
 
 This is the reference for the PostgreSQL 18 + PostGIS schema created in Step 4 and
-extended in Step 5. The migrations under `backend/src/main/resources/db/migration/` are
-the executable source of truth; this document explains **why** the tables look the way
-they do. The decisions behind it are recorded in
-[ADR 016](adr/016-sql-first-persistence-and-testcontainers.md),
-[ADR 017](adr/017-module-owned-tables-and-database-invariants.md) and
-[ADR 018](adr/018-exact-money-and-double-entry-ledger.md).
+extended through Steps 5–7 and the provider-posts/requests/pickup slices. The migrations
+under `backend/src/main/resources/db/migration/` are the executable source of truth; this
+document explains **why** the tables look the way they do. The decisions behind it are
+recorded in [ADR 016](adr/016-sql-first-persistence-and-testcontainers.md),
+[ADR 017](adr/017-module-owned-tables-and-database-invariants.md),
+[ADR 018](adr/018-exact-money-and-double-entry-ledger.md) and
+[ADR 019](adr/019-provider-posts-requests-and-pickup.md).
 
-> Status after Step 7: all baseline tables for every module exist and are created by
-> Flyway at application startup (11 migrations; `V010` adds money integrity guards,
-> not tables; `V011` adds idempotency key table; provider catalog and order‑creation
-> tables added in V003/V004/V006 schema). Persistence adapters and integration tests
-> exist for the aggregates already modelled as pure state machines in Step 3 (booking
-> requests, quotations, orders, transport legs, custody records and inventory revisions)
-> and for the Step 5 money flow: commission snapshots are written when an order is
-> created, cash payments are recorded once per order, and positive commissions are
-> posted to the double-entry ledger. The provider registration and quotation‑to‑order
-> bridge (Step 7) integrates the booking and custody modules.
+> Status: Flyway applies **17 migrations** at startup (V001–V018, with no V012),
+> creating **57 tables** and extending existing tables. `V010` adds money integrity
+> guards (no tables), `V011` adds the `event_publication` registry and changes the
+> idempotency key, `V013`/`V014` add password and Bearer token support to
+> `identity_users`, `V015`–`V016` add provider posts and the pickup flag, `V017` adds
+> client requests/quotes and provider delivery pricing, and `V018` adds pickup records.
+> Persistence adapters and integration tests exist for the pure state-machine aggregates
+> (booking requests, quotations, orders, transport legs, custody records, inventory
+> revisions) and for money: commission snapshots, cash payment recording and double-entry
+> ledger postings. The provider-module extensions (posts, requests/quotes, pickup API)
+> are implemented as a self-contained feature slice in the `provider` module; the pickup
+> frontend modals and scheduled auto-lock are still pending.
 
 ---
 
@@ -70,10 +73,19 @@ they do. The decisions behind it are recorded in
 | `V008__resolution.sql` | resolution | `resolution_disputes`, `resolution_dispute_events`, `resolution_compensations`, `resolution_reviews` |
 | `V009__notification_and_audit.sql` | notification, audit | `notification_messages`, `notification_chat_threads`, `notification_chat_messages`, `audit_events` |
 | `V010__money_integrity_guards.sql` | money | no new tables: append-only trigger on `money_order_commission_snapshots`, deferred balancing constraint trigger on `money_ledger_entries`, partial index `money_ledger_entries_order_idx` |
+| `V011__identity_audit_events_and_idempotency.sql` | shared / Modulith | `event_publication` registry table; adds `actor_key`, `response_content_type`, `completed_at` to `shared_idempotency_keys` and re-keys it on `(actor_key, idempotency_key)` |
+| `V013__auth_password_support.sql` | identity | no new tables: adds `identity_users.password_hash`, relaxes phone/email constraint, requires a password hash for email accounts |
+| `V014__auth_session_token.sql` | identity | no new tables: adds `identity_users.token_hash` with a partial unique index (SHA-256 of current Bearer token) |
+| `V015__provider_posts.sql` | provider | `provider_posts`, `provider_post_services`, `provider_post_images`, `provider_post_comments`, `provider_post_stars` |
+| `V016__add_pickup_to_provider_posts.sql` | provider | no new tables: adds `provider_posts.pickup boolean NOT NULL DEFAULT false` |
+| `V017__client_requests.sql` | provider | `client_requests`, `client_request_quotes`; adds `delivery_included`, `delivery_price`, `delivery_currency` to `provider_profiles` |
+| `V018__order_pickups.sql` | provider | `order_pickups` (photo evidence JSONB, confirmation fields, status, damage tracking) |
 
-Those 10 migrations create **48 module tables**. PostgreSQL also contains
+All 17 migrations create **57 tables** in total (48 baseline module tables from
+V001–V009, `event_publication` from V011, 5 provider-post tables from V015, 2
+request/quote tables from V017 and `order_pickups` from V018). PostgreSQL also contains
 `spatial_ref_sys` (created by PostGIS) and `flyway_schema_history` (created by Flyway),
-for 50 base tables on a fresh database.
+for 59 base tables on a fresh database.
 
 ### 2.1 Shared (`V001`)
 
@@ -258,6 +270,59 @@ for 50 base tables on a fresh database.
   aggregate type/id, optional order and correlation ids, JSONB payload. Indexed by
   aggregate, by order and by time. `UPDATE` and `DELETE` are rejected by trigger.
 
+### 2.10 Provider posts (`V015`, `V016`)
+
+- `provider_posts` – provider announcements with `provider_id` (FK to
+  `provider_profiles`), `title` (1–120 chars), `bio` (1–2000 chars), `location_label`,
+  `pickup` boolean (V016, default `false`), timestamps and optimistic `version`. Any
+  profile status can publish; the public API marks verified when the profile status is
+  `VERIFIED`.
+- `provider_post_services` – price lines per post: optional `service_code`
+  (`WASH_AND_FOLD`, `WASH_AND_IRON`, `DRY_CLEAN`, `IRONING_ONLY`), `label` (1–80 chars),
+  non-negative `price`, `currency` (default `MAD`), `unit` (`PIECE`/`KG`), `sort_order`.
+- `provider_post_images` – photo bytes in PostgreSQL (`image_data` bytea, up to 3 MB,
+  `content_type` limited to JPEG/PNG/WebP, `octet_length(image_data) = byte_size`),
+  ordered by `sort_order`. Served via `GET /api/posts/images/{id}`.
+- `provider_post_comments` – comments with author user id/name/role (`CUSTOMER`,
+  `PROVIDER`, `ADMIN`), `body` (1–500 chars), `created_at`; deletion is authorized in the
+  service (owner or admin).
+- `provider_post_stars` – composite primary key `(post_id, user_id)` for the "Clean"
+  star toggle.
+
+### 2.11 Client requests and quotes (`V017`)
+
+- `client_requests` – client laundry requests: `client_user_id` (FK to
+  `identity_users`), `service_code`, `item_count > 0`, `unit` (`PIECE`/`KG`),
+  `budget_price`/`budget_currency`, `pickup_location`, optional `pickup_latitude`/
+  `pickup_longitude` (indexed for proximity), optional `ready_by`, `status` (`OPEN`,
+  `QUOTED`, `ACCEPTED`, `EXPIRED`, `CANCELLED`), timestamps and `version`.
+- `client_request_quotes` – provider quotes per request: `request_id` (FK to
+  `client_requests`), `provider_user_id` (FK to `identity_users`), `quoted_price`/
+  `quoted_currency`, `delivery_price`/`delivery_currency` (copied from the provider
+  profile at quote time; zero when delivery is included or no price is set), optional
+  `note`, `status` (`PENDING`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`), timestamps.
+  `UNIQUE (request_id, provider_user_id)` enforces one quote per provider per request.
+- `provider_profiles` additions: `delivery_included boolean NOT NULL DEFAULT false`,
+  `delivery_price numeric(12,2)` (nullable, `CHECK (delivery_price IS NULL OR
+  delivery_price >= 0)`), `delivery_currency char(3)` default `MAD`.
+
+### 2.12 Order pickups (`V018`)
+
+- `order_pickups` – pickup confirmation record attached to an order
+  (`order_id` references `booking_requests` in the current migration), `provider_user_id`,
+  `client_user_id`, provider submission (`actual_count`, `unit`, `photos` JSONB,
+  `provider_notes`, `provider_submitted_at`), client response (`client_confirmed`,
+  `client_count`, `client_notes`, `client_responded_at`), resolution (`final_count`,
+  `status`, `locked_at`) and damage tracking (`damage_reported`, `damage_photos` JSONB,
+  `damage_notes`, `damage_liability`).
+- `status` check allows `PROVIDER_SUBMITTED`, `ADJUSTMENT_REQUESTED`,
+  `PROVIDER_REVIEWING`, `DISPUTED`, `LOCKED`. `damage_liability` is one of `PROVIDER`,
+  `CLIENT`, `DISPUTED`, `SPLIT` (nullable until set).
+- `photos` and `damage_photos` are JSONB arrays of objects with `url`, `itemNumber`,
+  `timestamp` and `description`; `photos` must be non-empty at submission and at most 20
+  entries (validated in the request DTO). Indexes cover `order_id`, provider/status,
+  client/status and status.
+
 ---
 
 ## 3. Database-enforced rules at a glance
@@ -286,6 +351,10 @@ for 50 base tables on a fresh database.
 | Confirmations, evidence, commission snapshots, ledger lines, dispute events, audit events are append-only | `BEFORE UPDATE OR DELETE` trigger | `shared_reject_append_only_mutation()` |
 | Optimistic concurrency | `version` column, `UPDATE ... WHERE id = ? AND version = ?` | repositories |
 | Lost-row safety during concurrent updates | `SELECT ... FOR UPDATE` inside `@Transactional` services | application services |
+| One quote per provider per request | unique constraint `(request_id, provider_user_id)` | `client_request_quotes` |
+| Post photos limited to JPEG/PNG/WebP, max 3 MB, byte size matches | `CHECK` constraints | `provider_post_images` |
+| Pickup photo evidence required on submit (at least 1, max 20) and damage photos required when damage reported | request DTO validation (`ProviderPickupSubmitRequest`) | provider web layer |
+| Pickup status and damage liability vocabularies | `CHECK (status IN (...))`, `CHECK (damage_liability IN (...))` | `order_pickups` |
 
 SQLSTATE codes used by the guards: `23514` (`check_violation`, also raised explicitly by
 the trigger functions), `23505` (`unique_violation`), `23503` (`foreign_key_violation`).
@@ -321,6 +390,11 @@ version applies only to orders created after it.
 
 ## 5. Deliberately not done yet
 
+- **Pickup workflow completion.** The V018 table and API exist; the frontend pickup
+  modals, the scheduled 2-hour auto-lock (the service method is a placeholder) and the
+  link from pickup confirmation to inventory/custody records are still open. The
+  `order_id` FK currently points at `booking_requests`; `client_user_id` must be
+  populated by the caller.
 - **Application-role privileges and row-level security.** Locally the single `laundry`
   role is a superuser; triggers enforce immutability even for the owner. Separating a
   migration role from a restricted application role and enabling RLS (ADR 010) is a
@@ -343,7 +417,12 @@ version applies only to orders created after it.
   rules in the plan's storage section.
 - **Cross-module data access.** Each module gets its own repositories when its use cases
   need them; Steps 4–5 cover the aggregates backed by pure state machines plus the
-  order-to-cash money path.
+  order-to-cash money path. The V015–V018 feature slice stays inside the `provider`
+  module and does not yet create `booking`/`fulfilment`/`custody` records.
+- **Provider post images in object storage.** Post photos are currently stored in
+  `provider_post_images` bytea columns; SeaweedFS remains reserved for evidence files.
+- **Contract enforcement.** There is no committed OpenAPI file yet; request/response
+  shapes live in controller/DTO code and the READMEs.
 - **Transaction isolation tuning.** The default `READ COMMITTED` plus explicit
   `SELECT ... FOR UPDATE` row locks is sufficient for the guards required now; deadlock
   retries will be added when multi-row workflows appear.
