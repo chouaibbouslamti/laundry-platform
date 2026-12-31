@@ -1,0 +1,14 @@
+# Railway image: builds the jar from source, with the repository root as context.
+# backend/Dockerfile stays for Jenkins, which copies an already-built jar.
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /src
+COPY backend/ ./
+RUN ./mvnw -B -ntp clean package -DskipTests
+
+FROM eclipse-temurin:25-jre
+RUN groupadd --system laundry \
+    && useradd --system --gid laundry --no-create-home --home-dir /app laundry
+WORKDIR /app
+COPY --from=build /src/target/laundry-backend-*.jar /app/app.jar
+USER laundry
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
